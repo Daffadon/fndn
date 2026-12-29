@@ -20,5 +20,3 @@ app:
       # service_a: service_a:50051
       # service_b: service_b:50051
 `
-
-

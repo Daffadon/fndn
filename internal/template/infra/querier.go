@@ -76,7 +76,8 @@ package storage_infra
 
 import (
 	"context"
-	
+
+	"github.com/spf13/viper"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
 )
@@ -102,7 +103,7 @@ type (
 )
 
 func NewQuerier(client *mongo.Client) Querier {
-	dn := "{{.DatabaseName}}"
+	dn := viper.GetString("database.nosql.name")
 	return &mongoQuerier{
 		client:   client,
 		database: client.Database(dn),

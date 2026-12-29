@@ -48,7 +48,10 @@ database:
   nosql:
     protocol: "mongodb"
     host: "localhost"
+    user: "myusername"
+    password: "password"
     port: "27017"
+    name: "postgres"
 `
 
 const Neo4JYamlConfigTemplate string = `

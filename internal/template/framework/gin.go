@@ -28,7 +28,7 @@ func NewHTTPGin() *gin.Engine {
 		AllowHeaders:     strings.Split(allowHeaders, ","),
 		ExposeHeaders:    strings.Split(exposeHeaders, ","),
 		AllowCredentials: allowCredentials,
-		MaxAge:           time.Duration(maxAge),
+		MaxAge:           time.Duration(maxAge) * time.Second,
 	}))
 
 	return r

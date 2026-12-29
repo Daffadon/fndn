@@ -20,6 +20,9 @@ func (m *model) nextStep() {
 }
 
 func (m *model) prevStep() {
+	if m.loading {
+		return
+	}
 	if m.current > 0 {
 		m.steps[m.current].Input.Blur()
 		m.current--
@@ -45,7 +48,7 @@ func (m *model) viewDone() string {
 	if m.err != nil {
 		return fmt.Sprintf("❌ Failed: %v\n", m.err)
 	}
-	pn := style.BlueStyle.Render(m.steps[0].Input.Value().(string))
+	pn := style.BlueStyle.Render(pkg.ProjectName(strings.TrimSpace(m.steps[0].Input.Value().(string))))
 	return fmt.Sprintf(
 		"project %s has been generated!\nelapsed time: %.1fs\nCheck Readme for further step after initialization\n",
 		pn,
@@ -77,7 +80,7 @@ func (m *model) viewStep() string {
 	case 7:
 		s += style.BlueStyle.Render("which in-memory store would you use?\n")
 	case 8:
-		s += style.BlueStyle.Render("which object storage whould you choose?\n")
+		s += style.BlueStyle.Render("which object storage would you choose?\n")
 	}
 
 	s += "\n"
@@ -116,11 +119,10 @@ func (m *model) submit() tea.Cmd {
 	}
 	project.Path = &m.targetDir
 
-	moduleName := m.steps[0].Input.Value().(string)
+	moduleName := strings.TrimSpace(m.steps[0].Input.Value().(string))
 	project.ModuleName = moduleName
-
-	name := pkg.LastSegment(moduleName)
-	project.Name = name
+	project.Name = pkg.ProjectName(moduleName)
+	project.Force = m.force
 
 	if v, ok := m.steps[1].Input.Value().(bool); ok {
 		project.Git = v

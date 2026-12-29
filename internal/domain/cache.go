@@ -3,7 +3,6 @@ package domain
 import (
 	"errors"
 
-	"github.com/daffadon/fndn/internal/infra"
 	"github.com/daffadon/fndn/internal/pkg"
 	cache_template "github.com/daffadon/fndn/internal/template/cache"
 )
@@ -69,9 +68,4 @@ func GenerateSpecificCache(cache string, path string) error {
 		return err
 	}
 	return nil
-}
-
-// GenerateSpecificCachce keeps old typo'd name working.
-func GenerateSpecificCachce(cache string, _ infra.CommandRunner, path string) error {
-	return GenerateSpecificCache(cache, path)
 }

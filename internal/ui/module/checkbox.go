@@ -19,6 +19,9 @@ func NewCheckbox(label string, initial bool) *CheckboxInput {
 }
 
 func (c *CheckboxInput) Update(msg tea.Msg) (types.Input, tea.Cmd) {
+	if !c.focused {
+		return c, nil
+	}
 	if key, ok := msg.(tea.KeyMsg); ok && key.String() == " " {
 		c.checked = !c.checked
 	}

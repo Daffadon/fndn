@@ -2,6 +2,7 @@ package domain
 
 import (
 	"errors"
+	"fmt"
 
 	"github.com/daffadon/fndn/internal/pkg"
 	config_template "github.com/daffadon/fndn/internal/template/config"
@@ -74,8 +75,7 @@ func InitYamlConfig(p *Project) error {
 		case None:
 			break
 		default:
-			_, err := lookup(yamlDBConfigs, "message queue", p.MQ)
-			return err
+			return fmt.Errorf("unknown message queue %q", p.MQ)
 		}
 
 		os, err := section(yamlOSConfigs, "object storage", p.ObjectStorage)
@@ -144,14 +144,14 @@ func InitVersion(path *string) error {
 	}
 	return errors.New("path is nil")
 }
-func InitBuildScript(path *string, moduleName string) error {
+func InitBuildScript(path *string, projectName string) error {
 	if path != nil {
 		folderName := "/script"
 		fileName := folderName + "/docker-build.sh"
 		st := struct {
-			ModuleName string
+			ProjectName string
 		}{
-			ModuleName: moduleName,
+			ProjectName: projectName,
 		}
 		c, err := pkg.ParseTemplate(config_template.BuildConfigTemplate, st)
 		if err != nil {

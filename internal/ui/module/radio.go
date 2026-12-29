@@ -1,6 +1,8 @@
 package module
 
 import (
+	"strings"
+
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/daffadon/fndn/internal/types"
 	"github.com/daffadon/fndn/internal/ui/style"
@@ -36,10 +38,12 @@ func (r *RadioButton) Update(msg tea.Msg) (types.Input, tea.Cmd) {
 		case "up", "k":
 			if r.cursor > 0 {
 				r.cursor--
+				r.selected = r.cursor
 			}
 		case "down", "j":
 			if r.cursor < len(r.options)-1 {
 				r.cursor++
+				r.selected = r.cursor
 			}
 		case "enter", " ":
 			r.selected = r.cursor
@@ -75,7 +79,7 @@ func (r *RadioButton) View() string {
 		s += "\n↑↓ to navigate, Space to select, Enter to choose "
 	}
 
-	return s[:len(s)-1] // Remove trailing newline
+	return strings.TrimSuffix(s, "\n")
 }
 
 func (r *RadioButton) Value() any {
@@ -91,17 +95,4 @@ func (r *RadioButton) Focus() {
 
 func (r *RadioButton) Blur() {
 	r.focused = false
-}
-
-// GetSelectedIndex returns the index of the currently selected option
-func (r *RadioButton) GetSelectedIndex() int {
-	return r.selected
-}
-
-// SetSelected sets the selected option by index
-func (r *RadioButton) SetSelected(index int) {
-	if index >= 0 && index < len(r.options) {
-		r.selected = index
-		r.cursor = index
-	}
 }

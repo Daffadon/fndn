@@ -4,6 +4,7 @@ const GorillaMuxConfigTemplate string = `
 package router
 
 import (
+	"strings"
 
 	"github.com/gorilla/handlers"
 	"github.com/gorilla/mux"
@@ -16,7 +17,7 @@ func NewHTTPMux() *mux.Router {
 	return r
 }
 
-func WarpWithCorsAndLogger(r *mux.Router) http.Handler {
+func WrapWithCorsAndLogger(r *mux.Router) http.Handler {
 	allowOrigins := viper.GetString("server.cors.allow_origins")
 	allowMethods := viper.GetString("server.cors.allow_methods")
 	allowHeaders := viper.GetString("server.cors.allow_headers")
@@ -25,10 +26,10 @@ func WarpWithCorsAndLogger(r *mux.Router) http.Handler {
 	maxAge := viper.GetInt("server.cors.max_age")
 
 	c := cors.New(cors.Options{
-		AllowedOrigins:   []string{allowOrigins},
-		AllowedMethods:   []string{allowMethods},
-		AllowedHeaders:   []string{allowHeaders},
-		ExposedHeaders:   []string{exposeHeaders},
+		AllowedOrigins:   strings.Split(allowOrigins, ","),
+		AllowedMethods:   strings.Split(allowMethods, ","),
+		AllowedHeaders:   strings.Split(allowHeaders, ","),
+		ExposedHeaders:   strings.Split(exposeHeaders, ","),
 		AllowCredentials: allowCredentials,
 		MaxAge:           maxAge,
 	})

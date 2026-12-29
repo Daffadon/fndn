@@ -122,7 +122,7 @@ dragonfly:
   address: "localhost"
   port: "6379"
   client_name: "your_service/app_name"
-password: "password"
+  password: "password"
 ```
 
 ### redict

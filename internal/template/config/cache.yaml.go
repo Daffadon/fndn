@@ -16,7 +16,7 @@ valkey:
   password: "password"
 `
 
-const DragonFlyYamlConfigTemplate string =`
+const DragonFlyYamlConfigTemplate string = `
 dragonfly:
   address: "localhost"
   port: "6379"
@@ -24,7 +24,7 @@ dragonfly:
   password: "password"
 `
 
-const RedictYamlConfigTemplate string =`
+const RedictYamlConfigTemplate string = `
 redict:
   address: "localhost"
   port: "6379"

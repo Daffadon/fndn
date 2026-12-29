@@ -33,7 +33,7 @@ go install github.com/daffadon/fndn@v0.8.3
 go run github.com/daffadon/fndn@v0.8.3 init .
 ```
 
-\* `.` generates in the current directory.
+\* `.` generates in the current directory. Pass any path (`fndn init myapp`) to generate in a specific directory. The target directory must be empty; use `--force` to overwrite files in a non-empty directory.
 
 Or see all commands:
 

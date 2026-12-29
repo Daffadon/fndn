@@ -12,6 +12,8 @@ var rootCmd = &cobra.Command{
 	Short: "fndn - Foundation for Go projects",
 	Long: `fndn helps you bootstrap Go backend projects with clean architecture.
 It provides commands to initialize modules, generate boilerplate, and scaffold features.`,
+	SilenceErrors: true,
+	SilenceUsage:  true,
 	Run: func(cmd *cobra.Command, args []string) {
 		fmt.Println("Run `fndn --help` to see available commands.")
 	},
@@ -29,7 +31,7 @@ func init() {
 
 func Execute() {
 	if err := rootCmd.Execute(); err != nil {
-		fmt.Println(err)
+		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }

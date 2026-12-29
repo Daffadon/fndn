@@ -17,9 +17,12 @@ func NewFerretDBConn(logger zerolog.Logger) *mongo.Client {
 
 	protocol := viper.GetString("database.nosql.protocol")
 	host := viper.GetString("database.nosql.host")
+	user := viper.GetString("database.nosql.user")
+	password := viper.GetString("database.nosql.password")
 	port := viper.GetString("database.nosql.port")
+	dbname := viper.GetString("database.nosql.name")
 
-	uri := fmt.Sprintf("%s://%s:%s/", protocol, host, port)
+	uri := fmt.Sprintf("%s://%s:%s@%s:%s/%s?authSource=admin", protocol, user, password, host, port, dbname)
 	client, err := mongo.Connect(ctx, options.Client().ApplyURI(uri))
 	if err != nil {
 		logger.Fatal().Err(err).Msg("FerretDB configuration is not set")
@@ -52,5 +55,5 @@ const DockerComposeFerretDBConfigTemplate string = `
       - POSTGRES_PASSWORD=${DB_PASSWORD}
       - POSTGRES_DB=postgres
     volumes:
-			- {{.ProjectName}}_db_data:/data/db
+			- {{.ProjectName}}_db_data:/var/lib/postgresql/data
 `

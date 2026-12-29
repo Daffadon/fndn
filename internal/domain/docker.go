@@ -22,9 +22,10 @@ var dockerDBTemplates = map[string]string{
 }
 
 var dockerMQTemplates = map[string][2]string{
-	"nats":     {mq_template.DockerComposeNatsConfigTemplate, mq_template.DockerComposeNatsVolumeTemplate},
-	"rabbitmq": {mq_template.DockerComposeRabbitMQConfigTemplate, mq_template.DockerComposeRabbitVolumeTemplate},
-	"kafka":    {mq_template.DockerComposeKafkaConfigTemplate, mq_template.DockerComposeKafkaVolumeTemplate},
+	"nats":       {mq_template.DockerComposeNatsConfigTemplate, mq_template.DockerComposeNatsVolumeTemplate},
+	"rabbitmq":   {mq_template.DockerComposeRabbitMQConfigTemplate, mq_template.DockerComposeRabbitVolumeTemplate},
+	"kafka":      {mq_template.DockerComposeKafkaConfigTemplate, mq_template.DockerComposeKafkaVolumeTemplate},
+	"amazon sqs": {},
 }
 
 var dockerCacheTemplates = map[string][2]string{
@@ -65,6 +66,12 @@ func InitDockerComposeConfig(p *Project) error {
 	if p.Path != nil {
 		folderName := ""
 		fileName := folderName + "/docker-compose.yml"
+		if p.Database == None && p.MQ == None && p.InMemory == None && p.ObjectStorage == None {
+			if err := pkg.GenericFileGenerator(p.Path, folderName, fileName, "services: {}\n"); err != nil {
+				return err
+			}
+			return nil
+		}
 		st := struct {
 			ProjectName string
 		}{

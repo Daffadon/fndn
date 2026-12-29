@@ -10,14 +10,14 @@ import (
 	"github.com/spf13/viper"
 )
 
-func NewSQSConnection(ctx context.Context) *sqs.Client {
-	cfg, err := config.LoadDefaultConfig(ctx, config.WithCredentialsProvider(
+func NewSQSConnection() *sqs.Client {
+	cfg, err := config.LoadDefaultConfig(context.Background(), config.WithCredentialsProvider(
 		credentials.NewStaticCredentialsProvider(
 			viper.GetString("sqs.auth.access_key_id"), 			// AWS Access Key ID
 			viper.GetString("sqs.auth.access_secret_key"),	// AWS Secret Access Key
 			"", 																						// session token default empty unless using temporary creds
 		)),
-		config.WithRegion("sqs.auth.region"))
+		config.WithRegion(viper.GetString("sqs.auth.region")))
 	if err != nil {
 		log.Fatalf("failed to connect to amazon account: %v", err)
 	}

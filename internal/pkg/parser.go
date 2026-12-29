@@ -47,8 +47,9 @@ func HTTPServerParser(fwk, db, mq, cache, moduleName string) (string, error) {
 		t.RouterHandler = "adaptor.FiberApp(r)"
 	case "gorilla/mux":
 		t.FrameworkImport = `"github.com/gorilla/mux"`
+		t.RouterImport = moduleName
 		t.FrameworkRouter = "*mux.Router"
-		t.RouterHandler = "router.WarpWithCorsAndLogger(r)"
+		t.RouterHandler = "router.WrapWithCorsAndLogger(r)"
 	}
 
 	switch db {
@@ -66,11 +67,11 @@ func HTTPServerParser(fwk, db, mq, cache, moduleName string) (string, error) {
 		t.DBImport = `"github.com/ClickHouse/clickhouse-go/v2"`
 	case "mongodb", "ferretdb":
 		t.DBInstanceType = "*mongo.Client"
-		t.DBCloseConnection = "db.Disconnect(ctx)"
+		t.DBCloseConnection = "db.Disconnect(context.Background())"
 		t.DBImport = `"go.mongodb.org/mongo-driver/mongo"`
 	case "neo4j":
 		t.DBInstanceType = "neo4j.DriverWithContext"
-		t.DBCloseConnection = "db.Close(ctx)"
+		t.DBCloseConnection = "db.Close(context.Background())"
 		t.DBImport = `"github.com/neo4j/neo4j-go-driver/v5/neo4j"`
 	}
 
@@ -102,6 +103,9 @@ func HTTPServerParser(fwk, db, mq, cache, moduleName string) (string, error) {
 					logger.Error().Err(err).Msg("Failed to close mq client connection")
 				}
 			}()`
+	case "amazon sqs":
+		t.MQImport = `"github.com/aws/aws-sdk-go-v2/service/sqs"`
+		t.MQInstance = "mq *sqs.Client,"
 	}
 
 	switch cache {

@@ -5,6 +5,7 @@ package server
 
 import (
 	{{.FrameworkImport}}
+	{{if .RouterImport}}"{{.RouterImport}}/config/router"{{end}}
 	{{if .HasDB}}{{.DBImport}}{{end}}
 	{{if .HasMQ}}{{.MQImport}}{{end}}
 	{{if .HasCache}}{{.CacheImport}}{{end}}

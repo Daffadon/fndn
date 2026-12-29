@@ -8,13 +8,52 @@ import (
 	"github.com/charmbracelet/bubbles/spinner"
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 	"github.com/daffadon/fndn/assets"
 	"github.com/daffadon/fndn/internal/app"
 	"github.com/daffadon/fndn/internal/domain"
+	"github.com/daffadon/fndn/internal/infra"
 	"github.com/daffadon/fndn/internal/ui/dto"
 	"github.com/daffadon/fndn/internal/ui/helper"
+	"github.com/daffadon/fndn/internal/ui/module"
 	"github.com/daffadon/fndn/internal/ui/style"
 )
+
+func NewModel(ig *app.InitGenerate, configType domain.GeneratorType, label string, options []string) GenerateModel {
+	sp := spinner.New()
+	sp.Spinner = spinner.Dot
+	sp.Style = lipgloss.NewStyle().Foreground(lipgloss.Color("12"))
+
+	steps := []dto.Step{
+		{
+			Label: label,
+			Input: module.NewRadioButton(options, 0),
+		},
+	}
+	steps[0].Input.Focus()
+	return GenerateModel{
+		Steps:      steps,
+		Spinner:    sp,
+		Ig:         ig,
+		ConfigType: configType,
+		Stopwatch:  &dto.StopwatchModel{},
+		ProgressCh: make(chan string),
+		ErrCh:      make(chan error, 1),
+	}
+}
+
+func Run(configType domain.GeneratorType, label string, options []string) error {
+	ig := &app.InitGenerate{Runner: infra.NewCommandRunner()}
+	p := tea.NewProgram(NewModel(ig, configType, label, options))
+	fm, err := p.Run()
+	if err != nil {
+		return err
+	}
+	if m, ok := fm.(GenerateModel); ok {
+		return m.Err
+	}
+	return nil
+}
 
 type emitFinishedMsg struct {
 	err error
@@ -49,14 +88,15 @@ func (m GenerateModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.Width = msg.Width
 		return m, nil
 	case tea.KeyMsg:
+		if m.Loading {
+			return m, nil
+		}
 		switch msg.String() {
 		case "ctrl+c", "esc":
 			return m, tea.Quit
 
 		case "enter":
-			if m.Loading {
-				return m, nil
-			}
+			m.Err = nil
 			step := m.Steps[m.Current]
 			if step.Validate != nil {
 				if err := step.Validate(step.Input.Value()); err != nil {

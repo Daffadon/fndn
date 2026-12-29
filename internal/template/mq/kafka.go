@@ -22,12 +22,12 @@ func NewKafkaConnection() *kafka.Conn {
 		}
 
 		dialer = &kafka.Dialer{
-			Timeout:       viper.GetDuration("kafka.timeout") * time.Second,
+			Timeout:       time.Duration(viper.GetInt("kafka.timeout")) * time.Second,
 			SASLMechanism: mechanism,
 		}
 	} else {
 		dialer = &kafka.Dialer{
-			Timeout: viper.GetDuration("kafka.timeout") * time.Second,
+			Timeout: time.Duration(viper.GetInt("kafka.timeout")) * time.Second,
 		}
 	}
 

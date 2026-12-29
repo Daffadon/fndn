@@ -1,6 +1,8 @@
 package domain
 
 import (
+	"errors"
+
 	"github.com/daffadon/fndn/internal/infra"
 )
 
@@ -15,6 +17,7 @@ type Project struct {
 	ObjectStorage string
 	Git           bool
 	Air           bool
+	Force         bool
 }
 
 func InitProject(i infra.CommandRunner, path, moduleName string) error {
@@ -23,6 +26,9 @@ func InitProject(i infra.CommandRunner, path, moduleName string) error {
 
 func InitGit(i infra.CommandRunner, path *string, isInit bool) error {
 	if isInit {
+		if path == nil {
+			return errors.New("path is nil")
+		}
 		return i.Run("git", []string{"init"}, *path)
 	}
 	return nil

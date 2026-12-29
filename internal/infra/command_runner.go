@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"os/exec"
+	"strings"
 )
 
 type CommandRunner interface {
@@ -23,9 +24,12 @@ func (r *runner) Run(name string, args []string, dir string) error {
 	var errBuf bytes.Buffer
 	cmd.Stderr = &errBuf
 
-	err := cmd.Run()
-	if err != nil {
-		return fmt.Errorf("project generation failed \n\n%s", errBuf.String())
+	if err := cmd.Run(); err != nil {
+		detail := strings.TrimSpace(errBuf.String())
+		if detail == "" {
+			return fmt.Errorf("%s %s failed in %q: %w", name, strings.Join(args, " "), dir, err)
+		}
+		return fmt.Errorf("%s %s failed in %q: %w\n%s", name, strings.Join(args, " "), dir, err, detail)
 	}
 	return nil
 }

@@ -21,13 +21,8 @@ func InitAirConfig(i infra.CommandRunner, path *string, initAir bool) error {
 			return err
 		}
 
-		goos := os.Getenv("GOOS")
-		if goos == "" {
-			goos = runtime.GOOS
-		}
-
 		var buildCmd string
-		if goos == "windows" {
+		if runtime.GOOS == "windows" {
 			buildCmd = "go build -o ./tmp/main.exe ./cmd"
 		} else {
 			buildCmd = "go build -o ./tmp/main ./cmd"

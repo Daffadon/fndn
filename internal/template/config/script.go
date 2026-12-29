@@ -5,14 +5,14 @@ const BuildConfigTemplate string = `#!/bin/bash
 set -e
 
 v=$(cat VERSION)
-docker build -t {{.ModuleName}}:$v .
+docker build -t "{{.ProjectName}}:$v" .
 `
 
 const BinaryBuildConfigTemplate string = `#!/bin/bash
 
 set -e
 
-BIN_NAME={{.ProjectName}}
+BIN_NAME="{{.ProjectName}}"
 for GOOS in linux windows darwin; do
   for GOARCH in amd64 arm64; do
     OUTDIR="./bin/dist/${GOOS}_${GOARCH}"

@@ -46,7 +46,7 @@ Save this in `config/mq/definition.json`
   ],
   "permissions": [
     {
-      "user": "guest",
+      "user": "user",
       "vhost": "/",
       "configure": ".*",
       "write": ".*",

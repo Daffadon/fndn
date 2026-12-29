@@ -1,6 +1,6 @@
 package infra_template
 
-const RedisInfraTemplate string =`
+const RedisInfraTemplate string = `
 package cache_infra
 
 import 	(
@@ -58,7 +58,7 @@ func (r *redisInfra) Delete(ctx context.Context, key string) error {
 	return nil
 }
 `
-const ValkeyInfraTemplate string =`
+const ValkeyInfraTemplate string = `
 package cache_infra
 
 import (
@@ -77,7 +77,7 @@ type (
 		Get(ctx context.Context, key string) (string, error)
 		Delete(ctx context.Context, key string) error
 	}
-	valkeInfra struct {
+	valkeyInfra struct {
 		valkeyClient valkeycompat.Cmdable
 		logger       zerolog.Logger
 	}
@@ -88,13 +88,13 @@ func NewValkeyCache(valkeyClient valkey.Client, logger zerolog.Logger) ValkeyInf
 	if err := compat.Ping(context.Background()).Err(); err != nil {
 		logger.Fatal().Err(err).Msg("failed to ping valkey client")
 	}
-	return &valkeInfra{
+	return &valkeyInfra{
 		valkeyClient: compat,
 		logger:       logger,
 	}
 }
 
-func (v *valkeInfra) Set(ctx context.Context, key string, value interface{}, expiration time.Duration) error {
+func (v *valkeyInfra) Set(ctx context.Context, key string, value interface{}, expiration time.Duration) error {
 	err := v.valkeyClient.Set(ctx, key, value, expiration).Err()
 	if err != nil {
 		v.logger.Error().Err(err).Str("key", key).Msg("failed to set value in redis")
@@ -103,11 +103,11 @@ func (v *valkeInfra) Set(ctx context.Context, key string, value interface{}, exp
 	return nil
 }
 
-func (v *valkeInfra) Get(ctx context.Context, key string) (string, error) {
+func (v *valkeyInfra) Get(ctx context.Context, key string) (string, error) {
 	val, err := v.valkeyClient.Get(ctx, key).Result()
 	if err != nil {
-		if err == redis.Nil {
-			v.logger.Warn().Str("key", key).Msg("key not found in redis")
+		if err == redis.Nil || err == valkey.Nil {
+			v.logger.Warn().Str("key", key).Msg("key not found in valkey")
 			return "", err
 		}
 		v.logger.Error().Err(err).Str("key", key).Msg("failed to get value from redis")
@@ -116,7 +116,7 @@ func (v *valkeInfra) Get(ctx context.Context, key string) (string, error) {
 	return val, nil
 }
 
-func (v *valkeInfra) Delete(ctx context.Context, key string) error {
+func (v *valkeyInfra) Delete(ctx context.Context, key string) error {
 	err := v.valkeyClient.Del(ctx, key).Err()
 	if err != nil {
 		v.logger.Error().Err(err).Str("key", key).Msg("failed to delete key from redis")
@@ -125,7 +125,7 @@ func (v *valkeInfra) Delete(ctx context.Context, key string) error {
 	return nil
 }
 `
-const DragonFlyInfraTemplate string =`
+const DragonFlyInfraTemplate string = `
 package cache_infra
 
 import (
@@ -184,7 +184,7 @@ func (r *dragonflyInfra) Delete(ctx context.Context, key string) error {
 }
 `
 
-const RedictInfraTemplate string =`
+const RedictInfraTemplate string = `
 package cache_infra
 
 import (

@@ -1,10 +1,13 @@
 package app
 
 import (
+	"fmt"
 	"os"
+	"path/filepath"
 
 	"github.com/daffadon/fndn/internal/domain"
 	"github.com/daffadon/fndn/internal/infra"
+	"github.com/daffadon/fndn/internal/pkg"
 )
 
 type InitProjectUseCase struct {
@@ -17,17 +20,37 @@ type initStep struct {
 }
 
 func (uc *InitProjectUseCase) Run(p *domain.Project, progressCh chan<- string) error {
+	if err := pkg.ValidateModuleName(p.ModuleName); err != nil {
+		return err
+	}
+	if p.Name == "" {
+		p.Name = pkg.ProjectName(p.ModuleName)
+	}
+	if p.Path == nil {
+		empty := ""
+		p.Path = &empty
+	}
 	if *p.Path == "" {
-		newPath := p.Name
-		if err := os.MkdirAll(newPath, 0755); err != nil {
+		*p.Path = p.Name
+	}
+	if err := os.MkdirAll(*p.Path, 0755); err != nil {
+		return err
+	}
+	if !p.Force {
+		entries, err := os.ReadDir(*p.Path)
+		if err != nil {
 			return err
 		}
-		*p.Path = newPath
+		if len(entries) > 0 {
+			return fmt.Errorf("target directory %q is not empty; use --force to overwrite", *p.Path)
+		}
 	}
 	// init
 	// create project and init
 	progressCh <- "Running Project initialization"
-	if err := domain.InitProject(uc.Runner, *p.Path, p.ModuleName); err != nil {
+	if pkg.IsFileExists(filepath.Join(*p.Path, "go.mod")) {
+		progressCh <- "go.mod already exists, skipping go mod init"
+	} else if err := domain.InitProject(uc.Runner, *p.Path, p.ModuleName); err != nil {
 		return err
 	}
 
@@ -144,7 +167,7 @@ func (uc *InitProjectUseCase) Run(p *domain.Project, progressCh chan<- string) e
 			return domain.InitVersion(p.Path)
 		}},
 		{progress: "Running build script file generation", run: func() error {
-			return domain.InitBuildScript(p.Path, p.ModuleName)
+			return domain.InitBuildScript(p.Path, p.Name)
 		}},
 		{progress: "Running binary build script file generation", run: func() error {
 			return domain.InitBinaryBuildScript(p.Path, p.Name)

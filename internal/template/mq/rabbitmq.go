@@ -17,7 +17,7 @@ func NewRabbitMQConnection() *amqp.Connection {
 		viper.GetString("rabbitmq.port"),
 	)
 	conn, err := amqp.DialConfig(addr, amqp.Config{
-		Heartbeat: viper.GetDuration("rabbitmq.heartbeat") * time.Second,
+		Heartbeat: time.Duration(viper.GetInt("rabbitmq.heartbeat")) * time.Second,
 		Locale:    "en_US",
 	})
 	if err != nil {
@@ -62,7 +62,7 @@ const RabbitMQConfigFileTemplate string = `
   ],
   "permissions": [
     {
-      "user": "guest",
+      "user": "user",
       "vhost": "/",
       "configure": ".*",
       "write": ".*",

@@ -24,6 +24,7 @@ type model struct {
 	logs         string
 	err          error
 	targetDir    string
+	force        bool
 
 	loading bool
 	done    bool

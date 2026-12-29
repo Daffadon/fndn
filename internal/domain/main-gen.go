@@ -82,12 +82,12 @@ func InitDependencyInjection(p *Project) error {
 			CacheInfra      string
 			OSConnection    string
 			OSInfra         string
-		HasDB           bool
-		HasMQ           bool
-		HasCache        bool
-		HasOS           bool
-		ModuleName      string
-	}
+			HasDB           bool
+			HasMQ           bool
+			HasCache        bool
+			HasOS           bool
+			ModuleName      string
+		}
 		var err error
 		if st.HTTPInit, err = lookup(diFrameworkInits, "framework", p.Framework); err != nil {
 			return err

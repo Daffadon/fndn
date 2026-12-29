@@ -51,7 +51,7 @@ func InitObjectStorageConfigFile(p *Project) error {
 }
 
 func GenerateSpecificStorage(storage string, path string) error {
-	folderName := "/config/storage_"
+	folderName := "/config/storage"
 	fileName := resolveTarget(folderName+"/storage.go", folderName+"/storage", storage)
 
 	t, err := lookup(objectStorageTemplates, "object storage", storage)

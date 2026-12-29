@@ -2,7 +2,6 @@ package main_init
 
 import (
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/charmbracelet/bubbles/spinner"
@@ -13,12 +12,13 @@ import (
 	"github.com/daffadon/fndn/assets"
 	"github.com/daffadon/fndn/internal/app"
 	"github.com/daffadon/fndn/internal/infra"
+	"github.com/daffadon/fndn/internal/pkg"
 	"github.com/daffadon/fndn/internal/ui/dto"
 	"github.com/daffadon/fndn/internal/ui/module"
 	"github.com/daffadon/fndn/internal/ui/style"
 )
 
-func newModel(uc *app.InitProjectUseCase, targetDir string) model {
+func newModel(uc *app.InitProjectUseCase, targetDir string, force bool) model {
 	sp := spinner.New()
 	sp.Spinner = spinner.Dot
 	sp.Style = lipgloss.NewStyle().Foreground(lipgloss.Color("12"))
@@ -29,10 +29,10 @@ func newModel(uc *app.InitProjectUseCase, targetDir string) model {
 			Input: module.NewTextInput("Module name (e.g. github.com/you/project)", "github.com/your-name/project"),
 			Validate: func(v any) error {
 				s, ok := v.(string)
-				if !ok || strings.TrimSpace(s) == "" {
-					return fmt.Errorf("module name cannot be empty")
+				if !ok {
+					return fmt.Errorf("module name must be a string")
 				}
-				return nil
+				return pkg.ValidateModuleName(s)
 			},
 		},
 		{
@@ -85,17 +85,22 @@ func newModel(uc *app.InitProjectUseCase, targetDir string) model {
 		spinner:    sp,
 		useCase:    uc,
 		targetDir:  targetDir,
+		force:      force,
 		stopwatch:  &dto.StopwatchModel{},
 		progressCh: make(chan string),
 		errCh:      make(chan error, 1),
 	}
 }
 
-func RunModuleInput(targetDir string) error {
+func RunModuleInput(targetDir string, force bool) error {
 	uc := &app.InitProjectUseCase{Runner: infra.NewCommandRunner()}
-	p := tea.NewProgram(newModel(uc, targetDir))
-	if _, err := p.Run(); err != nil {
+	p := tea.NewProgram(newModel(uc, targetDir, force))
+	fm, err := p.Run()
+	if err != nil {
 		return err
+	}
+	if m, ok := fm.(model); ok {
+		return m.err
 	}
 	return nil
 }
@@ -110,16 +115,17 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.width = msg.Width
 		return m, nil
 	case tea.KeyMsg:
+		if m.loading {
+			return m, nil
+		}
 		switch msg.String() {
 		case "ctrl+c", "esc":
 			return m, tea.Quit
 		case "shift+tab":
 			m.prevStep()
 		case "enter":
-			if m.loading {
-				return m, nil
-			}
 			step := m.steps[m.current]
+			m.err = nil
 			if step.Validate != nil {
 				if err := step.Validate(step.Input.Value()); err != nil {
 					m.err = err

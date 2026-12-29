@@ -4,6 +4,7 @@ const MongoDBConfigTemplate string = `
 package storage
 
 import (
+	"github.com/rs/zerolog"
 	"github.com/spf13/viper"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"

@@ -6,6 +6,7 @@ const None = "none"
 type (
 	HTTPServerParse struct {
 		FrameworkImport   string
+		RouterImport      string
 		FrameworkRouter   string
 		RouterHandler     string
 		DBInstanceType    string

@@ -9,7 +9,7 @@ import (
 	"github.com/spf13/viper"
 )
 
-func NewRedisConnection(zerolog zerolog.Logger) (*redis.Client, error) {
+func NewRedisConnection(logger zerolog.Logger) (*redis.Client, error) {
 	addr := fmt.Sprintf("%s:%s", viper.GetString("redis.address"), viper.GetString("redis.port"))
 	client := redis.NewClient(&redis.Options{
 		Addr:       addr,
@@ -20,7 +20,7 @@ func NewRedisConnection(zerolog zerolog.Logger) (*redis.Client, error) {
 
 	ctx := context.Background()
 	if err := client.Ping(ctx).Err(); err != nil {
-		zerolog.Fatal().Err(err).Msg("failed to connect to redis")
+		logger.Fatal().Err(err).Msg("failed to connect to redis")
 	}
 	return client, nil
 }

@@ -2,6 +2,7 @@ package domain
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/daffadon/fndn/internal/pkg"
 	"github.com/daffadon/fndn/internal/types"
@@ -66,7 +67,18 @@ func sectionFile(table map[string][2]string, tech, value string) ([2]string, err
 // file exists, suffix with the tech value instead of overwriting.
 func resolveTarget(defaultFile, prefix, value string) string {
 	if pkg.IsFileExists("." + defaultFile) {
-		return prefix + "_" + value + ".go"
+		return prefix + "_" + sanitizeFilename(value) + ".go"
 	}
 	return defaultFile
+}
+
+// sanitizeFilename keeps generated names safe for values like "gorilla/mux"
+// or "amazon sqs".
+func sanitizeFilename(s string) string {
+	return strings.Map(func(r rune) rune {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '-' || r == '_' {
+			return r
+		}
+		return '_'
+	}, s)
 }

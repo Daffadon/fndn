@@ -9,7 +9,7 @@ import (
 
 func IsFileExists(filename string) bool {
 	info, err := os.Stat(filename)
-	if os.IsNotExist(err) {
+	if err != nil {
 		return false
 	}
 	return !info.IsDir()
@@ -74,10 +74,13 @@ func GenericFileGenerator(
 		cleanTemplate = strings.ReplaceAll(template, "\t", "  ")
 	}
 
-	// Write the sanitized YAML template directly to the file
-	err = os.WriteFile(fn, []byte(cleanTemplate), 0644)
-	if err != nil {
+	if err := os.WriteFile(fn, []byte(cleanTemplate), 0644); err != nil {
 		return err
+	}
+	if strings.HasSuffix(fileName, ".sh") {
+		if err := os.Chmod(fn, 0755); err != nil {
+			return err
+		}
 	}
 	return nil
 }

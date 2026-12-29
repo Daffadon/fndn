@@ -8,7 +8,7 @@ import (
 	"github.com/spf13/viper"
 )
 
-func NewDragonflyConnection(zerolog zerolog.Logger) (*redis.Client, error) {
+func NewDragonflyConnection(logger zerolog.Logger) (*redis.Client, error) {
 	addr := fmt.Sprintf("%s:%s", viper.GetString("dragonfly.address"), viper.GetString("dragonfly.port"))
 	client := redis.NewClient(&redis.Options{
 		Addr:       addr,
@@ -17,7 +17,7 @@ func NewDragonflyConnection(zerolog zerolog.Logger) (*redis.Client, error) {
 		Password:   viper.GetString("dragonfly.password"),
 	})
 	if err := client.Ping(context.Background()).Err(); err != nil {
-		zerolog.Fatal().Err(err).Msg("failed to connect to dragonfly")
+		logger.Fatal().Err(err).Msg("failed to connect to dragonfly")
 	}
 	return client, nil
 }

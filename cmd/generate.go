@@ -17,6 +17,7 @@ var generateCmd = &cobra.Command{
 var frameworkCmd = &cobra.Command{
 	Use:   "framework",
 	Short: "Generate a go http",
+	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		return cli_framework.RunGenerateFrameworkConfig()
 	},
@@ -25,6 +26,7 @@ var frameworkCmd = &cobra.Command{
 var dbCmd = &cobra.Command{
 	Use:   "database",
 	Short: "Generate a database",
+	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		return cli_database.RunGenerateDatabaseConfig()
 	},
@@ -33,6 +35,7 @@ var dbCmd = &cobra.Command{
 var mqCmd = &cobra.Command{
 	Use:   "mq",
 	Short: "Generate a message queue",
+	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		return cli_mq.RunGenerateMQConfig()
 	},
@@ -41,6 +44,7 @@ var mqCmd = &cobra.Command{
 var cacheCmd = &cobra.Command{
 	Use:   "cache",
 	Short: "Generate a cache",
+	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		return cli_cache.RunGenerateCacheConfig()
 	},
@@ -49,6 +53,7 @@ var cacheCmd = &cobra.Command{
 var storageCmd = &cobra.Command{
 	Use:   "storage",
 	Short: "Generate a file storage",
+	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		return cli_storage.RunGenerateStorageConfig()
 	},
