@@ -28,7 +28,7 @@ func NewNatsConnection() *nats.Conn {
 const DockerComposeNatsConfigTemplate string = `
 # nats
   {{.ProjectName}}_mq:
-    image: nats:2.14.6-alpine
+    image: nats:2.15.4-alpine
     container_name: {{.ProjectName}}_mq
     restart: unless-stopped
     volumes:

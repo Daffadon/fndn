@@ -30,7 +30,7 @@ func NewRabbitMQConnection() *amqp.Connection {
 const DockerComposeRabbitMQConfigTemplate string = `
 # rabbitmq
   {{.ProjectName}}_mq:
-		image: rabbitmq:4.3.5-alpine
+		image: rabbitmq:4.4.2-alpine
     container_name: {{.ProjectName}}_mq
     ports:
       - "5672:5672"    # RabbitMQ main port

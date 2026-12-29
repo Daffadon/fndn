@@ -29,7 +29,7 @@ func NewMinioConnection() *minio.Client {
 const DockerComposeMinioConfigTemplate string = `
 # minio
   {{.ProjectName}}_storage:
-    image: minio/minio:RELEASE.2025-05-24T17-08-30Z-cpuv1
+    image: quay.io/minio/minio:RELEASE.2025-10-15T17-29-55Z
     container_name: {{.ProjectName}}_storage
     environment:
       MINIO_ROOT_USER: ${OS_ROOT_USER}

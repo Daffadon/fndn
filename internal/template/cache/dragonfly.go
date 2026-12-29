@@ -26,7 +26,7 @@ func NewDragonflyConnection(logger zerolog.Logger) (*redis.Client, error) {
 const DockerComposeDragonflyConfigTemplate string = `
 # dragonfly
   {{.ProjectName}}_cache:
-    image: ghcr.io/dragonflydb/dragonfly:v1.40.2
+    image: ghcr.io/dragonflydb/dragonfly:v2.2.1
     container_name: {{.ProjectName}}_cache
     volumes:
       - {{.ProjectName}}_dragonfly_data:/data

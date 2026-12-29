@@ -29,7 +29,7 @@ func NewRedisConnection(logger zerolog.Logger) (*redis.Client, error) {
 const DockerComposeRedisConfigTemplate string = `
 # redis
   {{.ProjectName}}_cache:
-    image: redis:8.8.2-trixie
+    image: redis:8.12.2-alpine3.23
     container_name: {{.ProjectName}}_cache
     volumes:
       - {{.ProjectName}}_redis_data:/data

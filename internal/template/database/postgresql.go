@@ -37,7 +37,7 @@ func NewPostgresqlConn(logger zerolog.Logger) *pgxpool.Pool {
 const DockerComposePostgresqlConfigTemplate string = `
 # db
   {{.ProjectName}}_db:
-    image: postgres:18.6-alpine3.24
+    image: postgres:19.0-alpine3.25
     container_name: {{.ProjectName}}_db
     environment:
       POSTGRES_USER: ${DB_USER}

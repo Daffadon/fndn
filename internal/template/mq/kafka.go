@@ -44,7 +44,7 @@ func NewKafkaConnection() *kafka.Conn {
 const DockerComposeKafkaConfigTemplate string = `
 # kafka
   {{.ProjectName}}_mq:
-    image: apache/kafka:4.3.1
+    image: apache/kafka:4.4.0
     container_name: {{.ProjectName}}_mq
     ports:
       - "9092:9092"
