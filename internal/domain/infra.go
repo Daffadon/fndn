@@ -4,37 +4,7 @@ import (
 	"errors"
 
 	"github.com/daffadon/fndn/internal/pkg"
-	infra_template "github.com/daffadon/fndn/internal/template/infra"
 )
-
-var querierTemplates = map[string]string{
-	"postgresql": infra_template.QuerierPgxInfraTemplate,
-	"mariadb":    infra_template.QuerierMariaDBInfraTemplate,
-	"clickhouse": infra_template.QuerierClickHouseInfraTemplate,
-	"mongodb":    infra_template.QuerierMongoDBInfraTemplate,
-	"ferretdb":   infra_template.QuerierMongoDBInfraTemplate,
-	"neo4j":      infra_template.QuerierNeo4jInfraTemplate,
-}
-
-var inMemoryInfraFiles = map[string][2]string{
-	"redis":     {"/redis_infra.go", infra_template.RedisInfraTemplate},
-	"valkey":    {"/valkey_infra.go", infra_template.ValkeyInfraTemplate},
-	"dragonfly": {"/dragonfly_infra.go", infra_template.DragonFlyInfraTemplate},
-	"redict":    {"/redict_infra.go", infra_template.RedictInfraTemplate},
-}
-
-var mqInfraFiles = map[string][2]string{
-	"nats":       {"/jetstream_infra.go", infra_template.JetstreamInfraTemplate},
-	"rabbitmq":   {"/rabbitmq_infra.go", infra_template.RabbitMQInfraTemplate},
-	"kafka":      {"/kafka_infra.go", infra_template.KafkaMQInfraTemplate},
-	"amazon sqs": {"/sqs_infra.go", infra_template.AmazonSQSInfratemplate},
-}
-
-var objectStorageInfraFiles = map[string][2]string{
-	"rustfs":    {"/rustfs.go", infra_template.RustfsInfraTemplate},
-	"seaweedfs": {"/seaweedfs.go", infra_template.SeaweedInfraTemplate},
-	"minio":     {"/minio.go", infra_template.MinioInfraTemplate},
-}
 
 func InitQuerierInfra(path *string, database *string) error {
 	if *database == None {

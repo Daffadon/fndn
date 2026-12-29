@@ -5,14 +5,7 @@ import (
 	"strings"
 
 	"github.com/daffadon/fndn/internal/pkg"
-	objectstorage_template "github.com/daffadon/fndn/internal/template/object_storage"
 )
-
-var objectStorageTemplates = map[string]string{
-	"rustfs":    objectstorage_template.RustfsConfigTemplate,
-	"seaweedfs": objectstorage_template.SeaweedfsConfigTemplate,
-	"minio":     objectstorage_template.MinioConfigTemplate,
-}
 
 func InitObjectStorageConfig(path *string, os *string) error {
 	if *os == None {
@@ -38,12 +31,12 @@ func InitObjectStorageConfigFile(p *Project) error {
 		return nil
 	}
 	if p.Path != nil {
-		if p.ObjectStorage != "seaweedfs" {
+		file, ok := storageConfigFiles[p.ObjectStorage]
+		if !ok {
 			return nil
 		}
 		folderName := "/config/storage"
-		fileName := folderName + "/s3.json"
-		if err := pkg.GenericFileGenerator(p.Path, folderName, fileName, objectstorage_template.SeaweedfsConfigFileTemplate); err != nil {
+		if err := pkg.GenericFileGenerator(p.Path, folderName, folderName+file[0], file[1]); err != nil {
 			return err
 		}
 		return nil

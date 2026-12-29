@@ -2,6 +2,7 @@ package pkg
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 
 	"golang.org/x/tools/imports"
@@ -15,19 +16,12 @@ func IsFileExists(filename string) bool {
 	return !info.IsDir()
 }
 
-// ensureFile creates parent dir and touches file, returning full path.
-func ensureFile(path *string, folderName, fileName string) (string, error) {
-	dir := *path + folderName
+func ensureDir(path *string, folderName string) (string, error) {
+	dir := filepath.Join(*path, folderName)
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		return "", err
 	}
-	fn := *path + fileName
-	f, err := os.OpenFile(fn, os.O_RDONLY|os.O_CREATE, 0644)
-	if err != nil {
-		return "", err
-	}
-	f.Close()
-	return fn, nil
+	return dir, nil
 }
 
 func GoFileGenerator(
@@ -35,10 +29,10 @@ func GoFileGenerator(
 	folderName,
 	fileName,
 	template string) error {
-	fn, err := ensureFile(path, folderName, fileName)
-	if err != nil {
+	if _, err := ensureDir(path, folderName); err != nil {
 		return err
 	}
+	fn := filepath.Join(*path, fileName)
 
 	opts := &imports.Options{
 		Comments:  true,
@@ -51,12 +45,7 @@ func GoFileGenerator(
 	if err != nil {
 		return err
 	}
-
-	err = os.WriteFile(fn, formatted, 0644)
-	if err != nil {
-		return err
-	}
-	return nil
+	return os.WriteFile(fn, formatted, 0644)
 }
 
 func GenericFileGenerator(
@@ -64,10 +53,10 @@ func GenericFileGenerator(
 	folderName,
 	fileName,
 	template string) error {
-	fn, err := ensureFile(path, folderName, fileName)
-	if err != nil {
+	if _, err := ensureDir(path, folderName); err != nil {
 		return err
 	}
+	fn := filepath.Join(*path, fileName)
 
 	cleanTemplate := template
 	if strings.HasSuffix(fileName, ".yaml") || strings.HasSuffix(fileName, ".yml") {

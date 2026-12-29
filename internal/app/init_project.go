@@ -2,9 +2,7 @@ package app
 
 import (
 	"context"
-	"crypto/sha256"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 
@@ -52,14 +50,7 @@ func (uc *InitProjectUseCase) Run(ctx context.Context, p *domain.Project, progre
 		}
 	}
 
-	send := func(msg string) bool {
-		select {
-		case progressCh <- msg:
-			return true
-		case <-ctx.Done():
-			return false
-		}
-	}
+	send := progressSender(ctx, progressCh)
 	partial := func(err error) error {
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -92,7 +83,26 @@ func (uc *InitProjectUseCase) Run(ctx context.Context, p *domain.Project, progre
 		return ctx.Err()
 	}
 	// run each init sequentially (single thread)
-	steps := []initStep{
+	steps := uc.steps(ctx, p)
+	for i, s := range steps {
+		if !send(fmt.Sprintf("[%d/%d] %s", i+1, len(steps), s.progress)) {
+			return ctx.Err()
+		}
+		if err := s.run(); err != nil {
+			return partial(err)
+		}
+	}
+	if err := uc.finalize(ctx, *p.Path, send); err != nil {
+		return partial(err)
+	}
+	after := snapshotFiles(*p.Path)
+	created, overwritten, unchanged := diffSnapshots(before, after)
+	send(fmt.Sprintf("Done: %d files created, %d overwritten, %d unchanged", created, overwritten, unchanged))
+	return nil
+}
+
+func (uc *InitProjectUseCase) steps(ctx context.Context, p *domain.Project) []initStep {
+	return []initStep{
 		// config
 		{progress: "Running framework generation", run: func() error {
 			return domain.InitFramework(p.Path, &p.Framework)
@@ -208,22 +218,6 @@ func (uc *InitProjectUseCase) Run(ctx context.Context, p *domain.Project, progre
 			return domain.InitMakefile(p.Path)
 		}},
 	}
-
-	for i, s := range steps {
-		if !send(fmt.Sprintf("[%d/%d] %s", i+1, len(steps), s.progress)) {
-			return ctx.Err()
-		}
-		if err := s.run(); err != nil {
-			return partial(err)
-		}
-	}
-	if err := uc.finalize(ctx, *p.Path, send); err != nil {
-		return partial(err)
-	}
-	after := snapshotFiles(*p.Path)
-	created, overwritten, unchanged := diffSnapshots(before, after)
-	send(fmt.Sprintf("Done: %d files created, %d overwritten, %d unchanged", created, overwritten, unchanged))
-	return nil
 }
 
 // finalize runs toolchain commands needing network. Split from Run's
@@ -250,8 +244,8 @@ func (uc *InitProjectUseCase) finalize(ctx context.Context, path string, send fu
 	return nil
 }
 
-func snapshotFiles(root string) map[string][32]byte {
-	files := map[string][32]byte{}
+func snapshotFiles(root string) map[string]string {
+	files := map[string]string{}
 	_ = filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return nil
@@ -266,30 +260,23 @@ func snapshotFiles(root string) map[string][32]byte {
 		if err != nil {
 			return nil
 		}
-		f, err := os.Open(path)
+		info, err := d.Info()
 		if err != nil {
 			return nil
 		}
-		defer f.Close()
-		h := sha256.New()
-		if _, err := io.Copy(h, f); err != nil {
-			return nil
-		}
-		var sum [32]byte
-		copy(sum[:], h.Sum(nil))
-		files[rel] = sum
+		files[rel] = fmt.Sprintf("%d:%d", info.Size(), info.ModTime().UnixNano())
 		return nil
 	})
 	return files
 }
 
-func diffSnapshots(before, after map[string][32]byte) (created, overwritten, unchanged int) {
-	for rel, sum := range after {
+func diffSnapshots(before, after map[string]string) (created, overwritten, unchanged int) {
+	for rel, stamp := range after {
 		old, ok := before[rel]
 		switch {
 		case !ok:
 			created++
-		case old == sum:
+		case old == stamp:
 			unchanged++
 		default:
 			overwritten++

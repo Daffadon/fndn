@@ -7,68 +7,6 @@ import (
 	main_template "github.com/daffadon/fndn/internal/template/main"
 )
 
-var diFrameworkInits = map[string]string{
-	"gin":         "NewHTTPGin",
-	"chi":         "NewHTTPChi",
-	"echo":        "NewHTTPEcho",
-	"fiber":       "NewHTTPFiber",
-	"gorilla/mux": "NewHTTPMux",
-}
-
-var diDBConns = map[string]string{
-	"postgresql": "NewPostgresqlConn",
-	"mariadb":    "NewMariaDBConn",
-	"clickhouse": "NewClickhouseConn",
-	"mongodb":    "NewMongoDBConn",
-	"ferretdb":   "NewFerretDBConn",
-	"neo4j":      "NewNeoFourJConn",
-}
-
-// diMQ: init snippet + infra constructor per message queue.
-var diMQs = map[string][2]string{
-	"nats": {"NewJetstreamInfra", `
-			// mq client connection
-			if err := container.Provide(mq.NewNatsConnection); err != nil {
-				panic("Failed to provide mq connection: " + err.Error())
-			}
-			// jetstream connection
-			if err := container.Provide(jetstream.New); err != nil {
-				panic("Failed to provide jetstream instance: " + err.Error())
-			}
-		`},
-	"rabbitmq": {"NewRabbitMQInfra", `
-			// mq client connection
-			if err := container.Provide(mq.NewRabbitMQConnection); err != nil {
-				panic("Failed to provide mq connection: " + err.Error())
-			}
-		`},
-	"kafka": {"NewKafkaInfra", `
-			// mq client connection
-			if err := container.Provide(mq.NewKafkaConnection); err != nil {
-				panic("Failed to provide mq connection: " + err.Error())
-			}
-		`},
-	"amazon sqs": {"NewSQSInfra", `
-			// mq client connection
-			if err := container.Provide(mq.NewSQSConnection); err != nil {
-				panic("Failed to provide mq connection: " + err.Error())
-			}
-		`},
-}
-
-var diCacheConns = map[string][2]string{
-	"redis":     {"NewRedisConnection", "NewRedisCache"},
-	"valkey":    {"NewValkeyConnection", "NewValkeyCache"},
-	"dragonfly": {"NewDragonflyConnection", "NewDragonflyCache"},
-	"redict":    {"NewRedictConnection", "NewRedictCache"},
-}
-
-var diOSConns = map[string][2]string{
-	"rustfs":    {"NewRustfsConnection", "NewRustfsInfra"},
-	"seaweedfs": {"NewSeaweedfsConnection", "NewSeaweedfsInfra"},
-	"minio":     {"NewMinioConnection", "NewMinioInfra"},
-}
-
 func InitDependencyInjection(p *Project) error {
 	if p.Path != nil {
 		folderName := "/cmd/di"
@@ -153,7 +91,7 @@ func InitServer(p *Project) error {
 	if p.Path != nil {
 		folderName := "/cmd/server"
 		fileName := folderName + "/server.go"
-		c, err := pkg.HTTPServerParser(p.Framework, p.Database, p.MQ, p.InMemory, p.ModuleName)
+		c, err := parseHTTPServer(p.Framework, p.Database, p.MQ, p.InMemory, p.ModuleName)
 		if err != nil {
 			return err
 		}

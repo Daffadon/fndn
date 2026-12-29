@@ -39,5 +39,19 @@ func TestInitProjectAllStacks(t *testing.T) {
 				t.Errorf("combo %d missing %s: %v", i, rel, err)
 			}
 		}
+		if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module github.com/example/demo\n\ngo 1.26.8\n"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		detected, err := domain.DetectProject(dir)
+		if err != nil {
+			t.Errorf("combo %d detect failed: %v", i, err)
+			continue
+		}
+		if detected.Framework != p.Framework || detected.Database != p.Database ||
+			detected.MQ != p.MQ || detected.InMemory != p.InMemory ||
+			detected.ObjectStorage != p.ObjectStorage {
+			t.Errorf("combo %d detected %+v, want framework=%s db=%s mq=%s cache=%s storage=%s",
+				i, detected, p.Framework, p.Database, p.MQ, p.InMemory, p.ObjectStorage)
+		}
 	}
 }

@@ -7,7 +7,7 @@ import (
 	"github.com/daffadon/fndn/internal/ui/cli/main_generate"
 )
 
-var options = []string{"Postgresql", "MariaDB", "ClickHouse", "MongoDB", "FerretDB", "Neo4j"}
+var options = domain.DatabaseOptions()
 
 func RunGenerateDatabaseConfig() error {
 	return main_generate.Run(domain.GeneratorDatabase, "Database", options)

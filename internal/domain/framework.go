@@ -5,16 +5,7 @@ import (
 	"strings"
 
 	"github.com/daffadon/fndn/internal/pkg"
-	framework_template "github.com/daffadon/fndn/internal/template/framework"
 )
-
-var frameworkTemplates = map[string]string{
-	"gin":         framework_template.GinConfigTemplate,
-	"chi":         framework_template.ChiConfigTemplate,
-	"echo":        framework_template.EchoConfigTemplate,
-	"fiber":       framework_template.FiberConfigTemplate,
-	"gorilla/mux": framework_template.GorillaMuxConfigTemplate,
-}
 
 func InitFramework(path *string, framework *string) error {
 	if path != nil {

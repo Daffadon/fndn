@@ -1,64 +1,82 @@
 package infra_template
 
-const RedisInfraTemplate string = `
-package cache_infra
+import "strings"
 
-import 	(
+const redisLikeCacheInfraTemplate = `package cache_infra
+
+import (
 	"github.com/redis/go-redis/v9"
 	"github.com/rs/zerolog"
 )
 
 type (
-	RedisInfra interface {
+	__IFACE__ interface {
 		Set(ctx context.Context, key string, value interface{}, expiration time.Duration) error
 		Get(ctx context.Context, key string) (string, error)
 		Delete(ctx context.Context, key string) error
 	}
-	redisInfra struct {
-		redisClient *redis.Client
-		logger      zerolog.Logger
+	__STRUCT__ struct {
+		__FIELD__ *redis.Client
+		logger     zerolog.Logger
 	}
 )
 
-func NewRedisCache(redisClient *redis.Client, logger zerolog.Logger) RedisInfra {
-	return &redisInfra{
-		redisClient: redisClient,
-		logger:      logger,
+func __CTOR__(__FIELD__ *redis.Client, logger zerolog.Logger) __IFACE__ {
+	return &__STRUCT__{
+		__FIELD__: __FIELD__,
+		logger:     logger,
 	}
 }
 
-func (r *redisInfra) Set(ctx context.Context, key string, value interface{}, expiration time.Duration) error {
-	err := r.redisClient.Set(ctx, key, value, expiration).Err()
+func (r *__STRUCT__) Set(ctx context.Context, key string, value interface{}, expiration time.Duration) error {
+	err := r.__FIELD__.Set(ctx, key, value, expiration).Err()
 	if err != nil {
-		r.logger.Error().Err(err).Str("key", key).Msg("failed to set value in redis")
+		r.logger.Error().Err(err).Str("key", key).Msg("failed to set value in __LABEL__")
 		return err
 	}
 	return nil
 }
 
-func (r *redisInfra) Get(ctx context.Context, key string) (string, error) {
-	val, err := r.redisClient.Get(ctx, key).Result()
+func (r *__STRUCT__) Get(ctx context.Context, key string) (string, error) {
+	val, err := r.__FIELD__.Get(ctx, key).Result()
 	if err != nil {
 		if err == redis.Nil {
-			r.logger.Warn().Str("key", key).Msg("key not found in redis")
+			r.logger.Warn().Str("key", key).Msg("key not found in __LABEL__")
 			return "", err
 		}
-		r.logger.Error().Err(err).Str("key", key).Msg("failed to get value from redis")
+		r.logger.Error().Err(err).Str("key", key).Msg("failed to get value from __LABEL__")
 		return "", err
 	}
 	return val, nil
 }
 
-func (r *redisInfra) Delete(ctx context.Context, key string) error {
-	err := r.redisClient.Del(ctx, key).Err()
+func (r *__STRUCT__) Delete(ctx context.Context, key string) error {
+	err := r.__FIELD__.Del(ctx, key).Err()
 	if err != nil {
-		r.logger.Error().Err(err).Str("key", key).Msg("failed to delete key from redis")
+		r.logger.Error().Err(err).Str("key", key).Msg("failed to delete key from __LABEL__")
 		return err
 	}
 	return nil
 }
 `
-const ValkeyInfraTemplate string = `
+
+func redisLikeCacheInfra(iface, ctor, structName, field, label string) string {
+	return strings.NewReplacer(
+		"__IFACE__", iface,
+		"__CTOR__", ctor,
+		"__STRUCT__", structName,
+		"__FIELD__", field,
+		"__LABEL__", label,
+	).Replace(redisLikeCacheInfraTemplate)
+}
+
+var (
+	RedisInfraTemplate     = redisLikeCacheInfra("RedisInfra", "NewRedisCache", "redisInfra", "redisClient", "redis")
+	DragonFlyInfraTemplate = redisLikeCacheInfra("DragonflyInfra", "NewDragonflyCache", "dragonflyInfra", "dragonflyClient", "dragonfly")
+	RedictInfraTemplate    = redisLikeCacheInfra("RedictInfra", "NewRedictCache", "redictInfra", "redictClient", "redict")
+)
+
+const ValkeyInfraTemplate = `
 package cache_infra
 
 import (
@@ -97,7 +115,7 @@ func NewValkeyCache(valkeyClient valkey.Client, logger zerolog.Logger) ValkeyInf
 func (v *valkeyInfra) Set(ctx context.Context, key string, value interface{}, expiration time.Duration) error {
 	err := v.valkeyClient.Set(ctx, key, value, expiration).Err()
 	if err != nil {
-		v.logger.Error().Err(err).Str("key", key).Msg("failed to set value in redis")
+		v.logger.Error().Err(err).Str("key", key).Msg("failed to set value in valkey")
 		return err
 	}
 	return nil
@@ -110,7 +128,7 @@ func (v *valkeyInfra) Get(ctx context.Context, key string) (string, error) {
 			v.logger.Warn().Str("key", key).Msg("key not found in valkey")
 			return "", err
 		}
-		v.logger.Error().Err(err).Str("key", key).Msg("failed to get value from redis")
+		v.logger.Error().Err(err).Str("key", key).Msg("failed to get value from valkey")
 		return "", err
 	}
 	return val, nil
@@ -119,124 +137,7 @@ func (v *valkeyInfra) Get(ctx context.Context, key string) (string, error) {
 func (v *valkeyInfra) Delete(ctx context.Context, key string) error {
 	err := v.valkeyClient.Del(ctx, key).Err()
 	if err != nil {
-		v.logger.Error().Err(err).Str("key", key).Msg("failed to delete key from redis")
-		return err
-	}
-	return nil
-}
-`
-const DragonFlyInfraTemplate string = `
-package cache_infra
-
-import (
-	"github.com/redis/go-redis/v9"
-	"github.com/rs/zerolog"
-)
-
-type (
-	DragonflyInfra interface {
-		Set(ctx context.Context, key string, value interface{}, expiration time.Duration) error
-		Get(ctx context.Context, key string) (string, error)
-		Delete(ctx context.Context, key string) error
-	}
-	dragonflyInfra struct {
-		dragonflyClient *redis.Client
-		logger      zerolog.Logger
-	}
-)
-
-func NewDragonflyCache(dragonflyClient *redis.Client, logger zerolog.Logger) DragonflyInfra {
-	return &dragonflyInfra{
-		dragonflyClient: dragonflyClient,
-		logger:      logger,
-	}
-}
-
-func (r *dragonflyInfra) Set(ctx context.Context, key string, value interface{}, expiration time.Duration) error {
-	err := r.dragonflyClient.Set(ctx, key, value, expiration).Err()
-	if err != nil {
-		r.logger.Error().Err(err).Str("key", key).Msg("failed to set value in dragonfly")
-		return err
-	}
-	return nil
-}
-
-func (r *dragonflyInfra) Get(ctx context.Context, key string) (string, error) {
-	val, err := r.dragonflyClient.Get(ctx, key).Result()
-	if err != nil {
-		if err == redis.Nil {
-			r.logger.Warn().Str("key", key).Msg("key not found in dragonfly")
-			return "", err
-		}
-		r.logger.Error().Err(err).Str("key", key).Msg("failed to get value from dragonfly")
-		return "", err
-	}
-	return val, nil
-}
-
-func (r *dragonflyInfra) Delete(ctx context.Context, key string) error {
-	err := r.dragonflyClient.Del(ctx, key).Err()
-	if err != nil {
-		r.logger.Error().Err(err).Str("key", key).Msg("failed to delete key from dragonfly")
-		return err
-	}
-	return nil
-}
-`
-
-const RedictInfraTemplate string = `
-package cache_infra
-
-import (
-	"github.com/redis/go-redis/v9"
-	"github.com/rs/zerolog"
-)
-
-type (
-	RedictInfra interface {
-		Set(ctx context.Context, key string, value interface{}, expiration time.Duration) error
-		Get(ctx context.Context, key string) (string, error)
-		Delete(ctx context.Context, key string) error
-	}
-	redictInfra struct {
-		redictClient *redis.Client
-		logger      zerolog.Logger
-	}
-)
-
-func NewRedictCache(redictClient *redis.Client, logger zerolog.Logger) RedictInfra {
-	return &redictInfra{
-		redictClient: redictClient,
-		logger:      logger,
-	}
-}
-
-func (r *redictInfra) Set(ctx context.Context, key string, value interface{}, expiration time.Duration) error {
-	err := r.redictClient.Set(ctx, key, value, expiration).Err()
-	if err != nil {
-		r.logger.Error().Err(err).Str("key", key).Msg("failed to set value in redict")
-		return err
-	}
-	return nil
-}
-
-func (r *redictInfra) Get(ctx context.Context, key string) (string, error) {
-	val, err := r.redictClient.Get(ctx, key).Result()
-	if err != nil {
-		if err == redis.Nil {
-			r.logger.Warn().Str("key", key).Msg("key not found in redict")
-			return "", err
-		}
-		r.logger.Error().Err(err).Str("key", key).Msg("failed to get value from redict")
-		return "", err
-	}
-	return val, nil
-}
-
-func (r *redictInfra) Delete(ctx context.Context, key string) error {
-	err := r.redictClient.Del(ctx, key).Err()
-	if err != nil {
-		r.logger.Error().Err(err).Str("key", key).Msg("failed to delete key from redict")
+		v.logger.Error().Err(err).Str("key", key).Msg("failed to delete key from valkey")
 		return err
 	}
 	return nil

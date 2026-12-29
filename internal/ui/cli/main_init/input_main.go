@@ -15,6 +15,7 @@ import (
 	"github.com/daffadon/fndn/internal/infra"
 	"github.com/daffadon/fndn/internal/pkg"
 	"github.com/daffadon/fndn/internal/ui/dto"
+	uijob "github.com/daffadon/fndn/internal/ui/job"
 	"github.com/daffadon/fndn/internal/ui/module"
 	"github.com/daffadon/fndn/internal/ui/style"
 )
@@ -55,27 +56,27 @@ func newModel(uc *app.InitProjectUseCase, targetDir string, force bool) model {
 		},
 		{
 			Label:    "Framework",
-			Input:    module.NewRadioButton([]string{"Gin", "Chi", "Echo", "Fiber", "Gorilla/mux"}, 0),
+			Input:    module.NewRadioButton(domain.FrameworkOptions(), 0),
 			Validate: nil,
 		},
 		{
 			Label:    "Database",
-			Input:    module.NewRadioButton([]string{"Postgresql", "MariaDB", "ClickHouse", "MongoDB", "FerretDB", "Neo4j", "None"}, 0),
+			Input:    module.NewRadioButton(append(domain.DatabaseOptions(), "None"), 0),
 			Validate: nil,
 		},
 		{
 			Label:    "Message Queue",
-			Input:    module.NewRadioButton([]string{"Nats", "RabbitMQ", "Kafka", "Amazon SQS", "None"}, 0),
+			Input:    module.NewRadioButton(append(domain.MQOptions(), "None"), 0),
 			Validate: nil,
 		},
 		{
 			Label:    "In-memory Store",
-			Input:    module.NewRadioButton([]string{"Redis", "Valkey", "Dragonfly", "Redict", "None"}, 0),
+			Input:    module.NewRadioButton(append(domain.CacheOptions(), "None"), 0),
 			Validate: nil,
 		},
 		{
 			Label:    "Object Storage",
-			Input:    module.NewRadioButton([]string{"RustFS", "SeaweedFS", "MinIO", "None"}, 0),
+			Input:    module.NewRadioButton(append(domain.StorageOptions(), "None"), 0),
 			Validate: nil,
 		},
 		{
@@ -88,15 +89,13 @@ func newModel(uc *app.InitProjectUseCase, targetDir string, force bool) model {
 	steps[0].Input.Focus()
 
 	return model{
-		steps:      steps,
-		current:    0,
-		spinner:    sp,
-		useCase:    uc,
-		targetDir:  targetDir,
-		force:      force,
-		stopwatch:  &dto.StopwatchModel{},
-		progressCh: make(chan string),
-		errCh:      make(chan error, 1),
+		steps:     steps,
+		current:   0,
+		spinner:   sp,
+		useCase:   uc,
+		targetDir: targetDir,
+		force:     force,
+		stopwatch: &dto.StopwatchModel{},
 	}
 }
 
@@ -115,17 +114,16 @@ func RunModuleInput(targetDir string, force bool) error {
 
 func RunHeadless(ctx context.Context, p *domain.Project) error {
 	uc := &app.InitProjectUseCase{Runner: infra.NewCommandRunner()}
-	progress := make(chan string)
-	errCh := make(chan error, 1)
-	go func() {
-		err := uc.Run(ctx, p, progress)
-		close(progress)
-		errCh <- err
-	}()
-	for msg := range progress {
+	j := uijob.Start(ctx, func(ctx context.Context, ch chan<- string) error {
+		return uc.Run(ctx, p, ch)
+	})
+	for {
+		msg, ok, err := j.Next()
+		if !ok {
+			return err
+		}
 		fmt.Println(msg)
 	}
-	return <-errCh
 }
 
 func (m model) Init() tea.Cmd {
@@ -140,8 +138,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyMsg:
 		if m.loading {
 			if msg.String() == "ctrl+c" || msg.String() == "esc" {
-				if m.cancel != nil {
-					m.cancel()
+				if m.job != nil {
+					m.job.Cancel()
 					m.logs = "Cancelling..."
 				}
 			}

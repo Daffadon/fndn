@@ -7,7 +7,7 @@ import (
 	"github.com/daffadon/fndn/internal/ui/cli/main_generate"
 )
 
-var options = []string{"Gin", "Chi", "Echo", "Fiber", "Gorilla/mux"}
+var options = domain.FrameworkOptions()
 
 func RunGenerateFrameworkConfig() error {
 	return main_generate.Run(domain.GeneratorFramework, "Framework", options)

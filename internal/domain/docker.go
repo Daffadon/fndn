@@ -5,41 +5,9 @@ import (
 	"strings"
 
 	"github.com/daffadon/fndn/internal/pkg"
-	cache_template "github.com/daffadon/fndn/internal/template/cache"
 	config_template "github.com/daffadon/fndn/internal/template/config"
 	database_template "github.com/daffadon/fndn/internal/template/database"
-	mq_template "github.com/daffadon/fndn/internal/template/mq"
-	objectstorage_template "github.com/daffadon/fndn/internal/template/object_storage"
 )
-
-var dockerDBTemplates = map[string]string{
-	"postgresql": database_template.DockerComposePostgresqlConfigTemplate,
-	"mariadb":    database_template.DockerComposeMariaDBConfigTemplate,
-	"clickhouse": database_template.DockerComposeClickHouseConfigTemplate,
-	"mongodb":    database_template.DockerComposeMongoDBConfigTemplate,
-	"ferretdb":   database_template.DockerComposeFerretDBConfigTemplate,
-	"neo4j":      database_template.DockerComposeNeo4JConfigTemplate,
-}
-
-var dockerMQTemplates = map[string][2]string{
-	"nats":       {mq_template.DockerComposeNatsConfigTemplate, mq_template.DockerComposeNatsVolumeTemplate},
-	"rabbitmq":   {mq_template.DockerComposeRabbitMQConfigTemplate, mq_template.DockerComposeRabbitVolumeTemplate},
-	"kafka":      {mq_template.DockerComposeKafkaConfigTemplate, mq_template.DockerComposeKafkaVolumeTemplate},
-	"amazon sqs": {},
-}
-
-var dockerCacheTemplates = map[string][2]string{
-	"redis":     {cache_template.DockerComposeRedisConfigTemplate, cache_template.DockerComposeRedisVolumeTemplate},
-	"valkey":    {cache_template.DockerComposeValkeyConfigTemplate, cache_template.DockerComposeValkeyVolumeTemplate},
-	"dragonfly": {cache_template.DockerComposeDragonflyConfigTemplate, cache_template.DockerComposeDragonflyVolumeTemplate},
-	"redict":    {cache_template.DockerComposeRedictConfigTemplate, cache_template.DockerComposeRedictVolumeTemplate},
-}
-
-var dockerOSTemplates = map[string][2]string{
-	"rustfs":    {objectstorage_template.DockerComposeRustfsConfigTemplate, objectstorage_template.DockerComposeRustfsVolumeTemplate},
-	"seaweedfs": {objectstorage_template.DockerComposeSeaweedfsConfigTemplate, objectstorage_template.DockerComposeSeaweedfsVolumeTemplate},
-	"minio":     {objectstorage_template.DockerComposeMinioConfigTemplate, objectstorage_template.DockerComposeMinioVolumeTemplate},
-}
 
 func InitDockerFileConfig(path *string, projectName string) error {
 	if path != nil {

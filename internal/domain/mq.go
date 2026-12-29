@@ -5,21 +5,7 @@ import (
 	"strings"
 
 	"github.com/daffadon/fndn/internal/pkg"
-	mq_template "github.com/daffadon/fndn/internal/template/mq"
 )
-
-var mqTemplates = map[string]string{
-	"nats":       mq_template.NatsConfigTemplate,
-	"rabbitmq":   mq_template.RabbitMQConfigTemplate,
-	"kafka":      mq_template.KafkaConfigTemplate,
-	"amazon sqs": mq_template.AmazonSQSConfigTemplate,
-}
-
-var mqConfigFiles = map[string][2]string{
-	"nats":     {"/nats-server.conf", mq_template.NatsConfigFileTemplate},
-	"rabbitmq": {"/definition.json", mq_template.RabbitMQConfigFileTemplate},
-	"kafka":    {"/jaas.conf", mq_template.KafkaConfigFileTemplate},
-}
 
 func InitMQConfig(p *Project) error {
 	if p.MQ == None {

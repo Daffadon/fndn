@@ -3,6 +3,7 @@ package domain
 import (
 	"context"
 	"os"
+	"path/filepath"
 	"runtime"
 
 	"github.com/daffadon/fndn/internal/infra"
@@ -15,7 +16,7 @@ func InitAirConfig(ctx context.Context, i infra.CommandRunner, path *string, ini
 			return err
 		}
 
-		configPath := *path + "/.air.toml"
+		configPath := filepath.Join(*path, ".air.toml")
 
 		tree, err := toml.LoadFile(configPath)
 		if err != nil {

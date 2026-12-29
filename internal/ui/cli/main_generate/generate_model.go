@@ -16,6 +16,7 @@ import (
 	"github.com/daffadon/fndn/internal/infra"
 	"github.com/daffadon/fndn/internal/ui/dto"
 	"github.com/daffadon/fndn/internal/ui/helper"
+	uijob "github.com/daffadon/fndn/internal/ui/job"
 	"github.com/daffadon/fndn/internal/ui/module"
 	"github.com/daffadon/fndn/internal/ui/style"
 )
@@ -38,8 +39,6 @@ func NewModel(ig *app.InitGenerate, configType domain.GeneratorType, label strin
 		Ig:         ig,
 		ConfigType: configType,
 		Stopwatch:  &dto.StopwatchModel{},
-		ProgressCh: make(chan string),
-		ErrCh:      make(chan error, 1),
 	}
 }
 
@@ -73,17 +72,16 @@ func RunHeadless(ctx context.Context, configType domain.GeneratorType, label str
 	}
 	ig := &app.InitGenerate{Runner: infra.NewCommandRunner()}
 	g := &domain.Generator{Type: configType, Value: v}
-	progress := make(chan string)
-	errCh := make(chan error, 1)
-	go func() {
-		err := ig.Run(ctx, g, progress)
-		close(progress)
-		errCh <- err
-	}()
-	for msg := range progress {
+	j := uijob.Start(ctx, func(ctx context.Context, ch chan<- string) error {
+		return ig.Run(ctx, g, ch)
+	})
+	for {
+		msg, ok, err := j.Next()
+		if !ok {
+			return err
+		}
 		fmt.Println(msg)
 	}
-	return <-errCh
 }
 
 type emitFinishedMsg struct {
@@ -97,13 +95,11 @@ type GenerateModel struct {
 	Ig         *app.InitGenerate
 	Width      int
 	Current    int
-	ProgressCh chan string
-	ErrCh      chan error
+	job        *uijob.Job
 	Logs       string
 	ConfigType domain.GeneratorType
 	ValueType  string
 	Err        error
-	Cancel     context.CancelFunc
 
 	Loading bool
 	Done    bool
@@ -121,8 +117,8 @@ func (m GenerateModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyMsg:
 		if m.Loading {
 			if msg.String() == "ctrl+c" || msg.String() == "esc" {
-				if m.Cancel != nil {
-					m.Cancel()
+				if m.job != nil {
+					m.job.Cancel()
 					m.Logs = "Cancelling..."
 				}
 			}
@@ -252,29 +248,16 @@ func (m *GenerateModel) submit() tea.Cmd {
 
 	m.Loading = true
 	m.Err = nil
-	ctx, cancel := context.WithCancel(context.Background())
-	m.Cancel = cancel
-	return tea.Batch(m.waitForProgress(), m.runInitProject(ctx, cancel, g), m.Spinner.Tick)
-}
-
-func (m *GenerateModel) runInitProject(ctx context.Context, cancel context.CancelFunc, g *domain.Generator) tea.Cmd {
-	return func() tea.Msg {
-		go func() {
-			defer cancel()
-			err := m.Ig.Run(ctx, g, m.ProgressCh)
-			close(m.ProgressCh)
-			m.ErrCh <- err
-			close(m.ErrCh)
-		}()
-		return m.waitForProgress()
-	}
+	m.job = uijob.Start(context.Background(), func(ctx context.Context, ch chan<- string) error {
+		return m.Ig.Run(ctx, g, ch)
+	})
+	return tea.Batch(m.waitForProgress(), m.Spinner.Tick)
 }
 
 func (m *GenerateModel) waitForProgress() tea.Cmd {
 	return func() tea.Msg {
-		msg, ok := <-m.ProgressCh
+		msg, ok, err := m.job.Next()
 		if !ok {
-			err := <-m.ErrCh
 			return emitFinishedMsg{err: err}
 		}
 		return progressMsg(msg)

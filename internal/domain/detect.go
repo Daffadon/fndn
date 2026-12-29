@@ -2,20 +2,14 @@ package domain
 
 import (
 	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 
 	"github.com/daffadon/fndn/internal/pkg"
-)
-
-var (
-	diFrameworkRe = regexp.MustCompile(`router\.(NewHTTP\w+)\)`)
-	diDBRe        = regexp.MustCompile(`storage\.(New\w+Conn)\)`)
-	diMQRe        = regexp.MustCompile(`\bmq\.(New\w+Connection)\)`)
-	diCacheRe     = regexp.MustCompile(`cache\.(New\w+Connection)\)`)
-	diOSRe        = regexp.MustCompile(`storage\.(New\w+Connection)\)`)
 )
 
 // DetectProject reads a generated project's go.mod and cmd/di/container.go to
@@ -36,47 +30,64 @@ func DetectProject(path string) (*Project, error) {
 	if module == "" {
 		return nil, fmt.Errorf("could not read module name from go.mod")
 	}
-	container, err := os.ReadFile(filepath.Join(path, "cmd", "di", "container.go"))
+	containerPath := filepath.Join(path, "cmd", "di", "container.go")
+	file, err := parser.ParseFile(token.NewFileSet(), containerPath, nil, 0)
 	if err != nil {
-		return nil, fmt.Errorf("missing cmd/di/container.go: generate expects a project created by fndn init")
+		return nil, fmt.Errorf("missing or invalid cmd/di/container.go: generate expects a project created by fndn init: %w", err)
 	}
-	content := string(container)
 	p := &Project{
-		ModuleName: module,
-		Name:       pkg.ProjectName(module),
-		Path:       &path,
-		Framework: detectValue(content, diFrameworkRe, map[string]string{
-			"NewHTTPGin": "gin", "NewHTTPChi": "chi", "NewHTTPEcho": "echo",
-			"NewHTTPFiber": "fiber", "NewHTTPMux": "gorilla/mux",
-		}),
-		Database: detectValue(content, diDBRe, map[string]string{
-			"NewPostgresqlConn": "postgresql", "NewMariaDBConn": "mariadb",
-			"NewClickhouseConn": "clickhouse", "NewMongoDBConn": "mongodb",
-			"NewFerretDBConn": "ferretdb", "NewNeoFourJConn": "neo4j",
-		}),
-		MQ: detectValue(content, diMQRe, map[string]string{
-			"NewNatsConnection": "nats", "NewRabbitMQConnection": "rabbitmq",
-			"NewKafkaConnection": "kafka", "NewSQSConnection": "amazon sqs",
-		}),
-		InMemory: detectValue(content, diCacheRe, map[string]string{
-			"NewRedisConnection": "redis", "NewValkeyConnection": "valkey",
-			"NewDragonflyConnection": "dragonfly", "NewRedictConnection": "redict",
-		}),
-		ObjectStorage: detectValue(content, diOSRe, map[string]string{
-			"NewRustfsConnection": "rustfs", "NewSeaweedfsConnection": "seaweedfs",
-			"NewMinioConnection": "minio",
-		}),
+		ModuleName:    module,
+		Name:          pkg.ProjectName(module),
+		Path:          &path,
+		Framework:     None,
+		Database:      None,
+		MQ:            None,
+		InMemory:      None,
+		ObjectStorage: None,
 	}
+	ast.Inspect(file, func(n ast.Node) bool {
+		call, ok := n.(*ast.CallExpr)
+		if !ok || len(call.Args) == 0 {
+			return true
+		}
+		sel, ok := call.Fun.(*ast.SelectorExpr)
+		if !ok || sel.Sel.Name != "Provide" {
+			return true
+		}
+		ident, ok := sel.X.(*ast.Ident)
+		if !ok || ident.Name != "container" {
+			return true
+		}
+		arg, ok := call.Args[0].(*ast.SelectorExpr)
+		if !ok {
+			return true
+		}
+		pkgIdent, ok := arg.X.(*ast.Ident)
+		if !ok {
+			return true
+		}
+		symbol := arg.Sel.Name
+		switch pkgIdent.Name {
+		case "router":
+			if v, ok := frameworkDetectSymbols[symbol]; ok {
+				p.Framework = v
+			}
+		case "storage":
+			if v, ok := databaseDetectSymbols[symbol]; ok {
+				p.Database = v
+			} else if v, ok := storageDetectSymbols[symbol]; ok {
+				p.ObjectStorage = v
+			}
+		case "mq":
+			if v, ok := mqDetectSymbols[symbol]; ok {
+				p.MQ = v
+			}
+		case "cache":
+			if v, ok := cacheDetectSymbols[symbol]; ok {
+				p.InMemory = v
+			}
+		}
+		return true
+	})
 	return p, nil
-}
-
-func detectValue(content string, re *regexp.Regexp, names map[string]string) string {
-	m := re.FindStringSubmatch(content)
-	if len(m) < 2 {
-		return None
-	}
-	if v, ok := names[m[1]]; ok {
-		return v
-	}
-	return None
 }

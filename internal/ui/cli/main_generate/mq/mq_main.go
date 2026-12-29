@@ -7,7 +7,7 @@ import (
 	"github.com/daffadon/fndn/internal/ui/cli/main_generate"
 )
 
-var options = []string{"Nats", "RabbitMQ", "Kafka", "Amazon SQS"}
+var options = domain.MQOptions()
 
 func RunGenerateMQConfig() error {
 	return main_generate.Run(domain.GeneratorMQ, "Message Queue", options)

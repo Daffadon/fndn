@@ -5,15 +5,7 @@ import (
 	"strings"
 
 	"github.com/daffadon/fndn/internal/pkg"
-	cache_template "github.com/daffadon/fndn/internal/template/cache"
 )
-
-var cacheTemplates = map[string]string{
-	"redis":     cache_template.RedisConfigTemplate,
-	"valkey":    cache_template.ValkeyConfigTemplate,
-	"dragonfly": cache_template.DragonflyConfigTemplate,
-	"redict":    cache_template.RedictConfigTemplate,
-}
 
 func InitInMemoryConfig(path *string, inMemory *string) error {
 	if *inMemory == None {
@@ -40,16 +32,12 @@ func InitInMemoryConfigFile(p *Project) error {
 		return nil
 	}
 	if p.Path != nil {
-		folderName := "/config/cache"
-		var fileName, template string
-		switch p.InMemory {
-		case "valkey":
-			fileName = folderName + "/valkey.acl"
-			template = cache_template.ValkeyConfigFileTemplate
-		default:
+		file, ok := cacheConfigFiles[p.InMemory]
+		if !ok {
 			return nil
 		}
-		if err := pkg.GenericFileGenerator(p.Path, folderName, fileName, template); err != nil {
+		folderName := "/config/cache"
+		if err := pkg.GenericFileGenerator(p.Path, folderName, folderName+file[0], file[1]); err != nil {
 			return err
 		}
 		return nil

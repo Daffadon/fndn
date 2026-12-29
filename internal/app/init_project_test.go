@@ -110,12 +110,7 @@ func TestInitGenerateRewiresProject(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module github.com/example/demo\n\ngo 1.26.8\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	wd, _ := os.Getwd()
-	defer os.Chdir(wd)
-	if err := os.Chdir(dir); err != nil {
-		t.Fatal(err)
-	}
-	ig := &InitGenerate{Runner: &fakeRunner{}}
+	ig := &InitGenerate{Runner: &fakeRunner{}, Path: dir}
 	progress := make(chan string, 128)
 	if err := ig.Run(context.Background(), &domain.Generator{Type: domain.GeneratorDatabase, Value: "mariadb"}, progress); err != nil {
 		t.Fatalf("generate failed: %v", err)

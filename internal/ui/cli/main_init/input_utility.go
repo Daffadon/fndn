@@ -11,6 +11,7 @@ import (
 	"github.com/daffadon/fndn/internal/domain"
 	"github.com/daffadon/fndn/internal/pkg"
 	"github.com/daffadon/fndn/internal/ui/helper"
+	uijob "github.com/daffadon/fndn/internal/ui/job"
 	"github.com/daffadon/fndn/internal/ui/style"
 )
 
@@ -234,29 +235,16 @@ func (m *model) submit() tea.Cmd {
 	project := m.buildProject(m.overwriteChecked())
 	m.loading = true
 	m.err = nil
-	ctx, cancel := context.WithCancel(context.Background())
-	m.cancel = cancel
-	return tea.Batch(m.waitForProgress(), m.runInitProject(ctx, cancel, project), m.spinner.Tick)
-}
-
-func (m *model) runInitProject(ctx context.Context, cancel context.CancelFunc, p domain.Project) tea.Cmd {
-	return func() tea.Msg {
-		go func() {
-			defer cancel()
-			err := m.useCase.Run(ctx, &p, m.progressCh)
-			close(m.progressCh)
-			m.errCh <- err
-			close(m.errCh)
-		}()
-		return m.waitForProgress()
-	}
+	m.job = uijob.Start(context.Background(), func(ctx context.Context, ch chan<- string) error {
+		return m.useCase.Run(ctx, &project, ch)
+	})
+	return tea.Batch(m.waitForProgress(), m.spinner.Tick)
 }
 
 func (m *model) waitForProgress() tea.Cmd {
 	return func() tea.Msg {
-		msg, ok := <-m.progressCh
+		msg, ok, err := m.job.Next()
 		if !ok {
-			err := <-m.errCh
 			return initFinishedMsg{err: err}
 		}
 		return progressMsg(msg)

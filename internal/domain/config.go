@@ -9,28 +9,6 @@ import (
 	"github.com/daffadon/fndn/internal/template/readme"
 )
 
-var yamlDBConfigs = map[string]string{
-	"postgresql": config_template.PostresqlYamlConfigTemplate,
-	"mariadb":    config_template.MariaDBYamlConfigTemplate,
-	"clickhouse": config_template.ClickHouseYamlConfigTemplate,
-	"mongodb":    config_template.MongoDBYamlConfigTemplate,
-	"ferretdb":   config_template.FerretDBYamlConfigTemplate,
-	"neo4j":      config_template.Neo4JYamlConfigTemplate,
-}
-
-var yamlCacheConfigs = map[string]string{
-	"redis":     config_template.RedisYamlConfigTemplate,
-	"valkey":    config_template.ValkeyYamlConfigTemplate,
-	"dragonfly": config_template.DragonFlyYamlConfigTemplate,
-	"redict":    config_template.RedictYamlConfigTemplate,
-}
-
-var yamlOSConfigs = map[string]string{
-	"rustfs":    config_template.RustfsYamlConfigTemplate,
-	"seaweedfs": config_template.SeaweedfsYamlConfigTemplate,
-	"minio":     config_template.MinioYamlConfigTemplate,
-}
-
 func InitENVConfig(path *string) error {
 	if path != nil {
 		folderName := "/config/env"
@@ -62,20 +40,12 @@ func InitYamlConfig(p *Project) error {
 		}
 		s += cache
 
-		switch p.MQ {
-		case "nats":
-			s += config_template.NatsYamlConfigTemplate
-			s += config_template.JetstreamConfigTemplate
-		case "rabbitmq":
-			s += config_template.RabbitYamlConfigTemplate
-		case "kafka":
-			s += config_template.KafkaYamlConfigTemplate
-		case "amazon sqs":
-			s += config_template.AmazonSQSConfigTemplate
-		case None:
-			break
-		default:
-			return fmt.Errorf("unknown message queue %q", p.MQ)
+		if p.MQ != None {
+			mqYaml, ok := yamlMQConfigs[p.MQ]
+			if !ok {
+				return fmt.Errorf("unknown message queue %q", p.MQ)
+			}
+			s += mqYaml[0] + mqYaml[1]
 		}
 
 		os, err := section(yamlOSConfigs, "object storage", p.ObjectStorage)

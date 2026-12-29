@@ -7,7 +7,7 @@ import (
 	"github.com/daffadon/fndn/internal/ui/cli/main_generate"
 )
 
-var options = []string{"RustFS", "SeaweedFS", "MinIO"}
+var options = domain.StorageOptions()
 
 func RunGenerateStorageConfig() error {
 	return main_generate.Run(domain.GeneratorStorage, "Object Storage", options)

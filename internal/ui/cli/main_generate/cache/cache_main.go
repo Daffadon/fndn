@@ -7,7 +7,7 @@ import (
 	"github.com/daffadon/fndn/internal/ui/cli/main_generate"
 )
 
-var options = []string{"Redis", "Valkey", "Dragonfly", "Redict"}
+var options = domain.CacheOptions()
 
 func RunGenerateCacheConfig() error {
 	return main_generate.Run(domain.GeneratorCache, "In-memory Store/Cache", options)

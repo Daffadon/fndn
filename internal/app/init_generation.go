@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 
 	"github.com/daffadon/fndn/internal/domain"
 	"github.com/daffadon/fndn/internal/infra"
@@ -11,6 +12,14 @@ import (
 
 type InitGenerate struct {
 	Runner infra.CommandRunner
+	Path   string
+}
+
+func (i *InitGenerate) workPath() string {
+	if i.Path == "" {
+		return "."
+	}
+	return i.Path
 }
 
 type specificGenerator func(value, path string) (string, error)
@@ -26,22 +35,15 @@ func (i *InitGenerate) generators() map[domain.GeneratorType]specificGenerator {
 }
 
 func (i *InitGenerate) Run(ctx context.Context, g *domain.Generator, progressCh chan<- string) error {
-	path := "."
-	if !pkg.IsFileExists("go.mod") {
-		return fmt.Errorf("no go.mod found in current directory; run this command from a Go module root")
+	path := i.workPath()
+	if !pkg.IsFileExists(filepath.Join(path, "go.mod")) {
+		return fmt.Errorf("no go.mod found; run this command from a Go module root")
 	}
 	gen, ok := i.generators()[g.Type]
 	if !ok {
 		return fmt.Errorf("unknown generator type %q", g.Type)
 	}
-	send := func(msg string) bool {
-		select {
-		case progressCh <- msg:
-			return true
-		case <-ctx.Done():
-			return false
-		}
-	}
+	send := progressSender(ctx, progressCh)
 	if !send("Detecting existing project configuration") {
 		return ctx.Err()
 	}
@@ -59,7 +61,7 @@ func (i *InitGenerate) Run(ctx context.Context, g *domain.Generator, progressCh 
 	if !send("Wiring generated config into project") {
 		return ctx.Err()
 	}
-	if err := wireProject(ctx, p, g); err != nil {
+	if err := wireProject(p, g); err != nil {
 		return err
 	}
 	if !send(fmt.Sprintf("Generated %s at %s", g.Value, relPath)) {
@@ -68,11 +70,13 @@ func (i *InitGenerate) Run(ctx context.Context, g *domain.Generator, progressCh 
 	if err := i.Finalize(ctx, path, progressCh); err != nil {
 		return err
 	}
-	send(fmt.Sprintf("Done: %s config at %s and project wiring updated", g.Value, relPath))
+	if !send(fmt.Sprintf("Done: %s config at %s and project wiring updated", g.Value, relPath)) {
+		return ctx.Err()
+	}
 	return nil
 }
 
-func wireProject(ctx context.Context, p *domain.Project, g *domain.Generator) error {
+func wireProject(p *domain.Project, g *domain.Generator) error {
 	regenerateAll := func() error {
 		if err := domain.InitDependencyInjection(p); err != nil {
 			return err
@@ -150,14 +154,7 @@ func wireProject(ctx context.Context, p *domain.Project, g *domain.Generator) er
 // Finalize runs toolchain commands needing network. Split from Run's
 // file generation so scaffold stays testable offline.
 func (i *InitGenerate) Finalize(ctx context.Context, path string, progressCh chan<- string) error {
-	send := func(msg string) bool {
-		select {
-		case progressCh <- msg:
-			return true
-		case <-ctx.Done():
-			return false
-		}
-	}
+	send := progressSender(ctx, progressCh)
 	if !send("Running go get ./... to download 3rd party modules") {
 		return ctx.Err()
 	}
