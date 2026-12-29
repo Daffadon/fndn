@@ -2,6 +2,7 @@ package domain
 
 import (
 	"errors"
+	"strings"
 
 	"github.com/daffadon/fndn/internal/pkg"
 	objectstorage_template "github.com/daffadon/fndn/internal/template/object_storage"
@@ -50,16 +51,16 @@ func InitObjectStorageConfigFile(p *Project) error {
 	return errors.New("path is nil")
 }
 
-func GenerateSpecificStorage(storage string, path string) error {
+func GenerateSpecificStorage(storage string, path string) (string, error) {
 	folderName := "/config/storage"
 	fileName := resolveTarget(folderName+"/storage.go", folderName+"/storage", storage)
 
 	t, err := lookup(objectStorageTemplates, "object storage", storage)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if err := pkg.GoFileGenerator(&path, folderName, fileName, t); err != nil {
-		return err
+		return "", err
 	}
-	return nil
+	return strings.TrimPrefix(fileName, "/"), nil
 }

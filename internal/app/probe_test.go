@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -30,7 +31,7 @@ func TestInitProjectAllStacks(t *testing.T) {
 		p.Force = true
 		uc := &InitProjectUseCase{Runner: &fakeRunner{}}
 		ch := make(chan string, 128)
-		if err := uc.Run(&p, ch); err != nil {
+		if err := uc.Run(context.Background(), &p, ch); err != nil {
 			t.Errorf("combo %d failed: %v", i, err)
 		}
 		for _, rel := range []string{"cmd/server/server.go", "cmd/di/container.go", "config.local.yaml", "docker-compose.yml"} {

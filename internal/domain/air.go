@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"context"
 	"os"
 	"runtime"
 
@@ -8,9 +9,9 @@ import (
 	"github.com/pelletier/go-toml"
 )
 
-func InitAirConfig(i infra.CommandRunner, path *string, initAir bool) error {
+func InitAirConfig(ctx context.Context, i infra.CommandRunner, path *string, initAir bool) error {
 	if initAir {
-		if err := i.Run("go", []string{"run", "github.com/air-verse/air@latest", "init"}, *path); err != nil {
+		if err := i.Run(ctx, "go", []string{"run", "github.com/air-verse/air@latest", "init"}, *path); err != nil {
 			return err
 		}
 

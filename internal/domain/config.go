@@ -105,32 +105,64 @@ func InitGitignoreConfig(path *string) error {
 	return errors.New("path is nil")
 }
 
-func InitDotEnvExampleConfig(path *string) error {
-	if path != nil {
-		folderName := ""
-		fileName := folderName + "/.env.example"
-		if err := pkg.GenericFileGenerator(path, folderName, fileName, config_template.DotENVExampleTemplate); err != nil {
-			return err
-		}
-		return nil
+func InitDotEnvExampleConfig(p *Project) error {
+	if p.Path == nil {
+		return errors.New("path is nil")
 	}
-	return errors.New("path is nil")
+	st := struct {
+		HasDB    bool
+		HasMQ    bool
+		HasCache bool
+		HasOS    bool
+	}{
+		HasDB:    p.Database != None,
+		HasMQ:    p.MQ != None,
+		HasCache: p.InMemory != None,
+		HasOS:    p.ObjectStorage != None,
+	}
+	s, err := pkg.ParseTemplate(config_template.DotENVExampleTemplate, st)
+	if err != nil {
+		return err
+	}
+	folderName := ""
+	fileName := folderName + "/.env.example"
+	return pkg.GenericFileGenerator(p.Path, folderName, fileName, s)
 }
 
-func InitReadme(path *string) error {
-	if path != nil {
-		folderName := ""
-		fileName := folderName + "/README.md"
-		s, err := readme.CopyReadmeTemplate()
-		if err != nil {
-			return err
-		}
-		if err := pkg.GenericFileGenerator(path, folderName, fileName, s); err != nil {
-			return err
-		}
-		return nil
+func InitReadme(p *Project) error {
+	if p.Path == nil {
+		return errors.New("path is nil")
 	}
-	return errors.New("path is nil")
+	st := struct {
+		ProjectName   string
+		Framework     string
+		Database      string
+		MQ            string
+		InMemory      string
+		ObjectStorage string
+		HasDB         bool
+		HasMQ         bool
+		HasCache      bool
+		HasOS         bool
+	}{
+		ProjectName:   p.Name,
+		Framework:     p.Framework,
+		Database:      p.Database,
+		MQ:            p.MQ,
+		InMemory:      p.InMemory,
+		ObjectStorage: p.ObjectStorage,
+		HasDB:         p.Database != None,
+		HasMQ:         p.MQ != None,
+		HasCache:      p.InMemory != None,
+		HasOS:         p.ObjectStorage != None,
+	}
+	s, err := pkg.ParseTemplate(readme.Template(), st)
+	if err != nil {
+		return err
+	}
+	folderName := ""
+	fileName := folderName + "/README.md"
+	return pkg.GenericFileGenerator(p.Path, folderName, fileName, s)
 }
 
 func InitVersion(path *string) error {

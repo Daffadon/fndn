@@ -2,6 +2,7 @@ package domain
 
 import (
 	"errors"
+	"strings"
 
 	"github.com/daffadon/fndn/internal/pkg"
 	framework_template "github.com/daffadon/fndn/internal/template/framework"
@@ -31,16 +32,16 @@ func InitFramework(path *string, framework *string) error {
 	return errors.New("path is nil")
 }
 
-func GenerateSpecificFramework(framework string, path string) error {
+func GenerateSpecificFramework(framework string, path string) (string, error) {
 	folderName := "/config/router"
 	fileName := resolveTarget(folderName+"/http.go", folderName+"/http", framework)
 
 	t, err := lookup(frameworkTemplates, "framework", framework)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if err := pkg.GoFileGenerator(&path, folderName, fileName, t); err != nil {
-		return err
+		return "", err
 	}
-	return nil
+	return strings.TrimPrefix(fileName, "/"), nil
 }

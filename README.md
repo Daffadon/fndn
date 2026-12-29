@@ -35,6 +35,23 @@ go run github.com/daffadon/fndn@v0.8.3 init .
 
 \* `.` generates in the current directory. Pass any path (`fndn init myapp`) to generate in a specific directory. The target directory must be empty; use `--force` to overwrite files in a non-empty directory.
 
+Non-interactive init:
+
+```bash
+fndn init . --module github.com/you/project --default
+fndn init myapp --module github.com/you/project --framework gin --database postgresql --mq nats --cache redis --storage rustfs --git=false --air=false
+```
+
+Non-interactive generate:
+
+```bash
+fndn generate framework --value gin
+fndn generate database --value postgresql
+fndn generate mq --value nats
+fndn generate cache --value redis
+fndn generate storage --value minio
+```
+
 Or see all commands:
 
 ```bash

@@ -2,13 +2,14 @@ package infra
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"os/exec"
 	"strings"
 )
 
 type CommandRunner interface {
-	Run(name string, args []string, dir string) error
+	Run(ctx context.Context, name string, args []string, dir string) error
 }
 type runner struct{}
 
@@ -16,8 +17,8 @@ func NewCommandRunner() CommandRunner {
 	return &runner{}
 }
 
-func (r *runner) Run(name string, args []string, dir string) error {
-	cmd := exec.Command(name, args...)
+func (r *runner) Run(ctx context.Context, name string, args []string, dir string) error {
+	cmd := exec.CommandContext(ctx, name, args...)
 	if dir != "" {
 		cmd.Dir = dir
 	}

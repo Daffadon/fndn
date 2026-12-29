@@ -1,8 +1,8 @@
 package main_init
 
 import (
+	"context"
 	"fmt"
-	"time"
 
 	"github.com/charmbracelet/bubbles/spinner"
 	"github.com/charmbracelet/bubbles/textinput"
@@ -11,12 +11,15 @@ import (
 
 	"github.com/daffadon/fndn/assets"
 	"github.com/daffadon/fndn/internal/app"
+	"github.com/daffadon/fndn/internal/domain"
 	"github.com/daffadon/fndn/internal/infra"
 	"github.com/daffadon/fndn/internal/pkg"
 	"github.com/daffadon/fndn/internal/ui/dto"
 	"github.com/daffadon/fndn/internal/ui/module"
 	"github.com/daffadon/fndn/internal/ui/style"
 )
+
+const summaryStep = 9
 
 func newModel(uc *app.InitProjectUseCase, targetDir string, force bool) model {
 	sp := spinner.New()
@@ -26,7 +29,7 @@ func newModel(uc *app.InitProjectUseCase, targetDir string, force bool) model {
 	steps := []dto.Step{
 		{
 			Label: "Go module name",
-			Input: module.NewTextInput("Module name (e.g. github.com/you/project)", "github.com/your-name/project"),
+			Input: module.NewTextInput("github.com/your-name/project", ""),
 			Validate: func(v any) error {
 				s, ok := v.(string)
 				if !ok {
@@ -75,6 +78,11 @@ func newModel(uc *app.InitProjectUseCase, targetDir string, force bool) model {
 			Input:    module.NewRadioButton([]string{"RustFS", "SeaweedFS", "MinIO", "None"}, 0),
 			Validate: nil,
 		},
+		{
+			Label:    "Review & scaffold",
+			Input:    module.NewCheckbox("Overwrite existing files if target directory is not empty", false),
+			Validate: nil,
+		},
 	}
 
 	steps[0].Input.Focus()
@@ -105,6 +113,21 @@ func RunModuleInput(targetDir string, force bool) error {
 	return nil
 }
 
+func RunHeadless(ctx context.Context, p *domain.Project) error {
+	uc := &app.InitProjectUseCase{Runner: infra.NewCommandRunner()}
+	progress := make(chan string)
+	errCh := make(chan error, 1)
+	go func() {
+		err := uc.Run(ctx, p, progress)
+		close(progress)
+		errCh <- err
+	}()
+	for msg := range progress {
+		fmt.Println(msg)
+	}
+	return <-errCh
+}
+
 func (m model) Init() tea.Cmd {
 	return tea.Batch(textinput.Blink, m.spinner.Tick)
 }
@@ -116,6 +139,12 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case tea.KeyMsg:
 		if m.loading {
+			if msg.String() == "ctrl+c" || msg.String() == "esc" {
+				if m.cancel != nil {
+					m.cancel()
+					m.logs = "Cancelling..."
+				}
+			}
 			return m, nil
 		}
 		switch msg.String() {
@@ -126,19 +155,35 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "enter":
 			step := m.steps[m.current]
 			m.err = nil
+			if m.current == summaryStep {
+				if step := m.steps[0]; step.Validate != nil {
+					if err := step.Validate(step.Input.Value()); err != nil {
+						m.err = err
+						return m, nil
+					}
+				}
+				if err := m.validateTarget(); err != nil {
+					m.err = err
+					return m, nil
+				}
+				cmd := m.submit()
+				return m, cmd
+			}
 			if step.Validate != nil {
 				if err := step.Validate(step.Input.Value()); err != nil {
 					m.err = err
 					return m, nil
 				}
 			}
+			if m.current == 3 && m.isDefault() {
+				m.goTo(summaryStep)
+				return m, nil
+			}
 			if m.current < len(m.steps)-1 {
-				if m.current == 3 && m.steps[3].Input.Value().(string) == "Default" {
-					return m, m.submit()
-				}
 				m.nextStep()
 			} else {
-				return m, m.submit()
+				cmd := m.submit()
+				return m, cmd
 			}
 		}
 
@@ -150,11 +195,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, tea.Quit
 
 	case progressMsg:
-		now := time.Now()
-		if now.Sub(m.lastProgress) > 50*time.Millisecond {
-			m.logs = string(msg)
-			m.lastProgress = now
-		}
+		m.logs = string(msg)
 		return m, m.waitForProgress()
 	}
 

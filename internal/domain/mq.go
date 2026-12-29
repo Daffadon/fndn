@@ -2,6 +2,7 @@ package domain
 
 import (
 	"errors"
+	"strings"
 
 	"github.com/daffadon/fndn/internal/pkg"
 	mq_template "github.com/daffadon/fndn/internal/template/mq"
@@ -57,16 +58,16 @@ func InitMQConfigFile(p *Project) error {
 	return errors.New("path is nil")
 }
 
-func GenerateSpecificMQ(mq string, path string) error {
+func GenerateSpecificMQ(mq string, path string) (string, error) {
 	folderName := "/config/mq"
 	fileName := resolveTarget(folderName+"/mq.go", folderName+"/mq", mq)
 
 	t, err := lookup(mqTemplates, "message queue", mq)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if err := pkg.GoFileGenerator(&path, folderName, fileName, t); err != nil {
-		return err
+		return "", err
 	}
-	return nil
+	return strings.TrimPrefix(fileName, "/"), nil
 }

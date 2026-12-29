@@ -37,20 +37,20 @@ const DotENVExampleTemplate string = `
 
 # app env
 ENV=
-
+{{if .HasDB}}
 # db env
 DB_USER=
 DB_PASSWORD=
 DB_NAME=
-
-# nats env
+{{end}}{{if .HasMQ}}
+# mq env
 MQ_USER=
 MQ_PASSWORD=
-
+{{end}}{{if .HasCache}}
 # cache env
 CACHE_PASSWORD=
-
-# minio env
+{{end}}{{if .HasOS}}
+# object storage env
 OS_ROOT_USER=
 OS_ROOT_PASSWORD=
-`
+{{end}}`

@@ -1,9 +1,10 @@
 package main_generate
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/charmbracelet/bubbles/spinner"
 	"github.com/charmbracelet/bubbles/textinput"
@@ -55,24 +56,54 @@ func Run(configType domain.GeneratorType, label string, options []string) error 
 	return nil
 }
 
+func RunHeadless(ctx context.Context, configType domain.GeneratorType, label string, options []string, value string) error {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	v := strings.ToLower(strings.TrimSpace(value))
+	valid := false
+	for _, o := range options {
+		if strings.ToLower(o) == v {
+			valid = true
+			break
+		}
+	}
+	if !valid {
+		return fmt.Errorf("unknown %s %q; valid values: %s", configType, value, strings.ToLower(strings.Join(options, ", ")))
+	}
+	ig := &app.InitGenerate{Runner: infra.NewCommandRunner()}
+	g := &domain.Generator{Type: configType, Value: v}
+	progress := make(chan string)
+	errCh := make(chan error, 1)
+	go func() {
+		err := ig.Run(ctx, g, progress)
+		close(progress)
+		errCh <- err
+	}()
+	for msg := range progress {
+		fmt.Println(msg)
+	}
+	return <-errCh
+}
+
 type emitFinishedMsg struct {
 	err error
 }
 type progressMsg string
 type GenerateModel struct {
-	Steps        []dto.Step
-	Spinner      spinner.Model
-	Stopwatch    *dto.StopwatchModel
-	Ig           *app.InitGenerate
-	Width        int
-	Current      int
-	LastProgress time.Time
-	ProgressCh   chan string
-	ErrCh        chan error
-	Logs         string
-	ConfigType   domain.GeneratorType
-	ValueType    string
-	Err          error
+	Steps      []dto.Step
+	Spinner    spinner.Model
+	Stopwatch  *dto.StopwatchModel
+	Ig         *app.InitGenerate
+	Width      int
+	Current    int
+	ProgressCh chan string
+	ErrCh      chan error
+	Logs       string
+	ConfigType domain.GeneratorType
+	ValueType  string
+	Err        error
+	Cancel     context.CancelFunc
 
 	Loading bool
 	Done    bool
@@ -89,6 +120,12 @@ func (m GenerateModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case tea.KeyMsg:
 		if m.Loading {
+			if msg.String() == "ctrl+c" || msg.String() == "esc" {
+				if m.Cancel != nil {
+					m.Cancel()
+					m.Logs = "Cancelling..."
+				}
+			}
 			return m, nil
 		}
 		switch msg.String() {
@@ -104,7 +141,8 @@ func (m GenerateModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					return m, nil
 				}
 			}
-			return m, m.submit()
+			cmd := m.submit()
+			return m, cmd
 		}
 
 	case emitFinishedMsg:
@@ -115,11 +153,7 @@ func (m GenerateModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, tea.Quit
 
 	case progressMsg:
-		now := time.Now()
-		if now.Sub(m.LastProgress) > 50*time.Millisecond {
-			m.Logs = string(msg)
-			m.LastProgress = now
-		}
+		m.Logs = string(msg)
 		return m, m.waitForProgress()
 	}
 
@@ -152,7 +186,7 @@ func (m *GenerateModel) viewLoading() string {
 		width = 80 // fallback until WindowSizeMsg arrives
 	}
 	line := fmt.Sprintf(
-		"%s %s | elapsed: %.1fs",
+		"%s %s | elapsed: %.1fs | Esc to cancel",
 		m.Spinner.View(),
 		m.Logs,
 		m.Stopwatch.Elapsed().Seconds(),
@@ -162,30 +196,21 @@ func (m *GenerateModel) viewLoading() string {
 
 func (m *GenerateModel) viewDone() string {
 	if m.Err != nil {
+		if errors.Is(m.Err, context.Canceled) {
+			return "Cancelled.\n"
+		}
 		return fmt.Sprintf("❌ Failed: %v\n", m.Err)
 	}
-	di := style.BlueStyle.Render("Don't forget to add the config generated to container.go for dependency injection")
 	s := fmt.Sprintf(
-		"%s - %s has been generated!\nelapsed time: %.1fs\n%s\n",
+		"%s - %s has been generated and wired into the project!\nelapsed time: %.1fs\n",
 		m.ConfigType,
 		m.ValueType,
 		m.Stopwatch.Elapsed().Seconds(),
-		di,
 	)
-	if m.ConfigType != "framework" {
-		width := m.Width
-		if width <= 0 {
-			width = 80 // fallback until WindowSizeMsg arrives
-		}
-		lines := []string{
-			"check https://github.com/daffadon/fndn/blob/main/internal/template/common/all_config.yaml.md for additional config.local.yaml",
-			"check https://github.com/daffadon/fndn/blob/main/internal/template/common/docker-compose.all.md to deploy product associated",
-			"check https://github.com/daffadon/fndn/blob/main/internal/template/common/platform_config_file.md to make a config file product associated",
-		}
-		for _, line := range lines {
-			s += style.BlueStyle.Render(helper.PadOrTruncate(line, width)) + "\n"
-		}
+	if m.Logs != "" {
+		s += m.Logs + "\n"
 	}
+	s += "Updated project wiring: container, config, compose, env example, and related infra.\n"
 	return s
 }
 
@@ -193,15 +218,15 @@ func (m *GenerateModel) viewStep() string {
 	var s string
 	switch m.ConfigType {
 	case "framework":
-		s += "This will generate a new config for chosen http framework\n"
+		s += "This will switch the project to the chosen http framework and update handlers and wiring\n"
 	case "database":
-		s += "This will generate a new config for chosen database\n"
+		s += "This will generate the chosen database config and update querier and wiring\n"
 	case "mq":
-		s += "This will generate a new config for chosen message queue\n"
+		s += "This will generate the chosen message queue config and update infra and wiring\n"
 	case "cache":
-		s += "This will generate a new config for chosen cache\n"
+		s += "This will generate the chosen cache config and update infra and wiring\n"
 	case "storage":
-		s += "This will generate a new config for chosen object storage\n"
+		s += "This will generate the chosen object storage config and update infra and wiring\n"
 	}
 
 	s += "\n"
@@ -227,13 +252,16 @@ func (m *GenerateModel) submit() tea.Cmd {
 
 	m.Loading = true
 	m.Err = nil
-	return tea.Batch(m.waitForProgress(), m.runInitProject(g), m.Spinner.Tick)
+	ctx, cancel := context.WithCancel(context.Background())
+	m.Cancel = cancel
+	return tea.Batch(m.waitForProgress(), m.runInitProject(ctx, cancel, g), m.Spinner.Tick)
 }
 
-func (m *GenerateModel) runInitProject(g *domain.Generator) tea.Cmd {
+func (m *GenerateModel) runInitProject(ctx context.Context, cancel context.CancelFunc, g *domain.Generator) tea.Cmd {
 	return func() tea.Msg {
 		go func() {
-			err := m.Ig.Run(g, m.ProgressCh)
+			defer cancel()
+			err := m.Ig.Run(ctx, g, m.ProgressCh)
 			close(m.ProgressCh)
 			m.ErrCh <- err
 			close(m.ErrCh)

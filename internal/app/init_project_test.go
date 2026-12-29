@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,7 +14,7 @@ type fakeRunner struct {
 	calls []string
 }
 
-func (f *fakeRunner) Run(name string, args []string, dir string) error {
+func (f *fakeRunner) Run(ctx context.Context, name string, args []string, dir string) error {
 	f.calls = append(f.calls, name+" "+strings.Join(args, " "))
 	return nil
 }
@@ -37,7 +38,7 @@ func TestInitProjectDefaultScaffold(t *testing.T) {
 	}
 
 	progress := make(chan string, 128)
-	err := uc.Run(p, progress)
+	err := uc.Run(context.Background(), p, progress)
 	close(progress)
 	if err != nil {
 		t.Fatalf("Run failed: %v", err)
@@ -82,5 +83,53 @@ func TestInitProjectDefaultScaffold(t *testing.T) {
 
 	if len(runner.calls) == 0 {
 		t.Fatal("expected toolchain commands to run")
+	}
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module github.com/example/demo\n\ngo 1.26.8\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	detected, err := domain.DetectProject(dir)
+	if err != nil {
+		t.Fatalf("DetectProject failed: %v", err)
+	}
+	if detected.Framework != "gin" || detected.Database != "postgresql" || detected.MQ != "nats" || detected.InMemory != "redis" || detected.ObjectStorage != "rustfs" {
+		t.Fatalf("DetectProject got %+v", detected)
+	}
+}
+
+func TestInitGenerateRewiresProject(t *testing.T) {
+	dir := t.TempDir()
+	p := &domain.Project{
+		ModuleName: "github.com/example/demo", Name: "demo", Path: &dir,
+		Framework: "gin", Database: "postgresql", MQ: "nats", InMemory: "redis", ObjectStorage: "rustfs",
+	}
+	uc := &InitProjectUseCase{Runner: &fakeRunner{}}
+	ch := make(chan string, 128)
+	if err := uc.Run(context.Background(), p, ch); err != nil {
+		t.Fatalf("init failed: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module github.com/example/demo\n\ngo 1.26.8\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	wd, _ := os.Getwd()
+	defer os.Chdir(wd)
+	if err := os.Chdir(dir); err != nil {
+		t.Fatal(err)
+	}
+	ig := &InitGenerate{Runner: &fakeRunner{}}
+	progress := make(chan string, 128)
+	if err := ig.Run(context.Background(), &domain.Generator{Type: domain.GeneratorDatabase, Value: "mariadb"}, progress); err != nil {
+		t.Fatalf("generate failed: %v", err)
+	}
+	container, _ := os.ReadFile(filepath.Join(dir, "cmd/di/container.go"))
+	if !strings.Contains(string(container), "NewMariaDBConn") {
+		t.Fatalf("container not rewired to mariadb:\n%s", container)
+	}
+	yamlCfg, _ := os.ReadFile(filepath.Join(dir, "config.local.yaml"))
+	if !strings.Contains(string(yamlCfg), "port: \"3306\"") {
+		t.Fatalf("config.local.yaml not updated:\n%s", yamlCfg)
+	}
+	compose, _ := os.ReadFile(filepath.Join(dir, "docker-compose.yml"))
+	if !strings.Contains(string(compose), "mariadb:13.1.2-ubi10") {
+		t.Fatalf("docker-compose.yml not updated:\n%s", compose)
 	}
 }

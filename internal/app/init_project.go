@@ -1,7 +1,10 @@
 package app
 
 import (
+	"context"
+	"crypto/sha256"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 
@@ -19,8 +22,11 @@ type initStep struct {
 	run      func() error
 }
 
-func (uc *InitProjectUseCase) Run(p *domain.Project, progressCh chan<- string) error {
+func (uc *InitProjectUseCase) Run(ctx context.Context, p *domain.Project, progressCh chan<- string) error {
 	if err := pkg.ValidateModuleName(p.ModuleName); err != nil {
+		return err
+	}
+	if err := domain.ValidateProject(p); err != nil {
 		return err
 	}
 	if p.Name == "" {
@@ -45,19 +51,45 @@ func (uc *InitProjectUseCase) Run(p *domain.Project, progressCh chan<- string) e
 			return fmt.Errorf("target directory %q is not empty; use --force to overwrite", *p.Path)
 		}
 	}
-	// init
-	// create project and init
-	progressCh <- "Running Project initialization"
-	if pkg.IsFileExists(filepath.Join(*p.Path, "go.mod")) {
-		progressCh <- "go.mod already exists, skipping go mod init"
-	} else if err := domain.InitProject(uc.Runner, *p.Path, p.ModuleName); err != nil {
-		return err
+
+	send := func(msg string) bool {
+		select {
+		case progressCh <- msg:
+			return true
+		case <-ctx.Done():
+			return false
+		}
+	}
+	partial := func(err error) error {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return fmt.Errorf("%w (partial scaffold may exist; rerun with --force to resume)", err)
 	}
 
-	progressCh <- "Running git initialization"
-	// init git or not
-	if err := domain.InitGit(uc.Runner, p.Path, p.Git); err != nil {
-		return err
+	before := snapshotFiles(*p.Path)
+
+	// init
+	// create project and init
+	if !send("Running Project initialization") {
+		return ctx.Err()
+	}
+	if pkg.IsFileExists(filepath.Join(*p.Path, "go.mod")) {
+		if !send("go.mod already exists, skipping go mod init") {
+			return ctx.Err()
+		}
+	} else if err := domain.InitProject(ctx, uc.Runner, *p.Path, p.ModuleName); err != nil {
+		return partial(err)
+	}
+
+	if !send("Running git initialization") {
+		return ctx.Err()
+	}
+	if err := domain.InitGit(ctx, uc.Runner, p.Path, p.Git); err != nil {
+		return partial(err)
+	}
+	if ctx.Err() != nil {
+		return ctx.Err()
 	}
 	// run each init sequentially (single thread)
 	steps := []initStep{
@@ -134,7 +166,7 @@ func (uc *InitProjectUseCase) Run(p *domain.Project, progressCh chan<- string) e
 
 		// global config
 		{progress: "Running init air config", run: func() error {
-			return domain.InitAirConfig(uc.Runner, p.Path, p.Air)
+			return domain.InitAirConfig(ctx, uc.Runner, p.Path, p.Air)
 		}},
 		{progress: "Running config.local.yaml generation", run: func() error {
 			return domain.InitYamlConfig(p)
@@ -158,10 +190,10 @@ func (uc *InitProjectUseCase) Run(p *domain.Project, progressCh chan<- string) e
 			return domain.InitObjectStorageConfigFile(p)
 		}},
 		{progress: "Running .env.example file generation", run: func() error {
-			return domain.InitDotEnvExampleConfig(p.Path)
+			return domain.InitDotEnvExampleConfig(p)
 		}},
 		{progress: "Running readme.md file generation", run: func() error {
-			return domain.InitReadme(p.Path)
+			return domain.InitReadme(p)
 		}},
 		{progress: "Running version file generation", run: func() error {
 			return domain.InitVersion(p.Path)
@@ -177,29 +209,91 @@ func (uc *InitProjectUseCase) Run(p *domain.Project, progressCh chan<- string) e
 		}},
 	}
 
-	for _, s := range steps {
-		progressCh <- s.progress
+	for i, s := range steps {
+		if !send(fmt.Sprintf("[%d/%d] %s", i+1, len(steps), s.progress)) {
+			return ctx.Err()
+		}
 		if err := s.run(); err != nil {
-			return err
+			return partial(err)
 		}
 	}
-	return uc.finalize(*p.Path, progressCh)
+	if err := uc.finalize(ctx, *p.Path, send); err != nil {
+		return partial(err)
+	}
+	after := snapshotFiles(*p.Path)
+	created, overwritten, unchanged := diffSnapshots(before, after)
+	send(fmt.Sprintf("Done: %d files created, %d overwritten, %d unchanged", created, overwritten, unchanged))
+	return nil
 }
 
 // finalize runs toolchain commands needing network. Split from Run's
 // file generation so scaffold stays testable offline.
-func (uc *InitProjectUseCase) finalize(path string, progressCh chan<- string) error {
-	progressCh <- "Running go imports to resolve import"
-	if err := uc.Runner.Run("go", []string{"run", "golang.org/x/tools/cmd/goimports@latest", "-w", "."}, path); err != nil {
+func (uc *InitProjectUseCase) finalize(ctx context.Context, path string, send func(string) bool) error {
+	if !send("Running go imports to resolve import") {
+		return ctx.Err()
+	}
+	if err := uc.Runner.Run(ctx, "go", []string{"run", "golang.org/x/tools/cmd/goimports@latest", "-w", "."}, path); err != nil {
 		return err
 	}
-	progressCh <- "Running go get ./... to download 3rd party modules"
-	if err := uc.Runner.Run("go", []string{"get", "./..."}, path); err != nil {
+	if !send("Running go get ./... to download 3rd party modules") {
+		return ctx.Err()
+	}
+	if err := uc.Runner.Run(ctx, "go", []string{"get", "./..."}, path); err != nil {
 		return err
 	}
-	progressCh <- "Running go mod tidy"
-	if err := uc.Runner.Run("go", []string{"mod", "tidy"}, path); err != nil {
+	if !send("Running go mod tidy") {
+		return ctx.Err()
+	}
+	if err := uc.Runner.Run(ctx, "go", []string{"mod", "tidy"}, path); err != nil {
 		return err
 	}
 	return nil
+}
+
+func snapshotFiles(root string) map[string][32]byte {
+	files := map[string][32]byte{}
+	_ = filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if d.IsDir() {
+			if d.Name() == ".git" {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		rel, err := filepath.Rel(root, path)
+		if err != nil {
+			return nil
+		}
+		f, err := os.Open(path)
+		if err != nil {
+			return nil
+		}
+		defer f.Close()
+		h := sha256.New()
+		if _, err := io.Copy(h, f); err != nil {
+			return nil
+		}
+		var sum [32]byte
+		copy(sum[:], h.Sum(nil))
+		files[rel] = sum
+		return nil
+	})
+	return files
+}
+
+func diffSnapshots(before, after map[string][32]byte) (created, overwritten, unchanged int) {
+	for rel, sum := range after {
+		old, ok := before[rel]
+		switch {
+		case !ok:
+			created++
+		case old == sum:
+			unchanged++
+		default:
+			overwritten++
+		}
+	}
+	return created, overwritten, unchanged
 }

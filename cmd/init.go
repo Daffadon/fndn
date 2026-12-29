@@ -29,6 +29,20 @@ func init() {
 	generateCmd.AddCommand(storageCmd)
 }
 
+func SetVersionInfo(version, commit, date string) {
+	if version == "" {
+		version = "dev"
+	}
+	v := version
+	if commit != "" {
+		v += " (commit " + commit + ")"
+	}
+	if date != "" {
+		v += " built " + date
+	}
+	rootCmd.Version = v
+}
+
 func Execute() {
 	if err := rootCmd.Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, err)

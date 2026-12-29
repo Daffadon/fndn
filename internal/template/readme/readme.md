@@ -11,6 +11,19 @@
 
 This project is generated with [fndn](https://github.com/Daffadon/fndn), the foundation for modern golang project that easy to modify, extend, and learn. to learn more, visit our github at [here](https://github.com/Daffadon/fndn).
 
+## Stack
+
+- Project: `{{.ProjectName}}`
+- Framework: `{{.Framework}}`
+{{if .HasDB}}- Database: `{{.Database}}`
+{{else}}- Database: none
+{{end}}{{if .HasMQ}}- Message Queue: `{{.MQ}}`
+{{else}}- Message Queue: none
+{{end}}{{if .HasCache}}- In-memory Store: `{{.InMemory}}`
+{{else}}- In-memory Store: none
+{{end}}{{if .HasOS}}- Object Storage: `{{.ObjectStorage}}`
+{{else}}- Object Storage: none
+{{end}}
 ## Usage
 
 To start development, you can start by copying the `.env.example` and change the name to `.env`. Make sure that you fill the variable the same with value that you used to connect from your apps in the `config.local.yaml`. For example:

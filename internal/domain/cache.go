@@ -2,6 +2,7 @@ package domain
 
 import (
 	"errors"
+	"strings"
 
 	"github.com/daffadon/fndn/internal/pkg"
 	cache_template "github.com/daffadon/fndn/internal/template/cache"
@@ -56,16 +57,16 @@ func InitInMemoryConfigFile(p *Project) error {
 	return errors.New("path is nil")
 }
 
-func GenerateSpecificCache(cache string, path string) error {
+func GenerateSpecificCache(cache string, path string) (string, error) {
 	folderName := "/config/cache"
 	fileName := resolveTarget(folderName+"/cache.go", folderName+"/cache", cache)
 
 	t, err := lookup(cacheTemplates, "cache", cache)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if err := pkg.GoFileGenerator(&path, folderName, fileName, t); err != nil {
-		return err
+		return "", err
 	}
-	return nil
+	return strings.TrimPrefix(fileName, "/"), nil
 }

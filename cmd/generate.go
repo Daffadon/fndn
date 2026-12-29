@@ -9,9 +9,15 @@ import (
 	"github.com/spf13/cobra"
 )
 
+var generateValue string
+
 var generateCmd = &cobra.Command{
 	Use:   "generate",
 	Short: "Generate tools config for framework, database, message queue, cache, or storage",
+}
+
+func init() {
+	generateCmd.PersistentFlags().StringVar(&generateValue, "value", "", "non-interactive value for the selected generator")
 }
 
 var frameworkCmd = &cobra.Command{
@@ -19,6 +25,9 @@ var frameworkCmd = &cobra.Command{
 	Short: "Generate a go http",
 	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
+		if generateValue != "" {
+			return cli_framework.RunGenerateFrameworkConfigWithValue(generateValue)
+		}
 		return cli_framework.RunGenerateFrameworkConfig()
 	},
 }
@@ -28,6 +37,9 @@ var dbCmd = &cobra.Command{
 	Short: "Generate a database",
 	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
+		if generateValue != "" {
+			return cli_database.RunGenerateDatabaseConfigWithValue(generateValue)
+		}
 		return cli_database.RunGenerateDatabaseConfig()
 	},
 }
@@ -37,6 +49,9 @@ var mqCmd = &cobra.Command{
 	Short: "Generate a message queue",
 	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
+		if generateValue != "" {
+			return cli_mq.RunGenerateMQConfigWithValue(generateValue)
+		}
 		return cli_mq.RunGenerateMQConfig()
 	},
 }
@@ -46,6 +61,9 @@ var cacheCmd = &cobra.Command{
 	Short: "Generate a cache",
 	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
+		if generateValue != "" {
+			return cli_cache.RunGenerateCacheConfigWithValue(generateValue)
+		}
 		return cli_cache.RunGenerateCacheConfig()
 	},
 }
@@ -55,6 +73,9 @@ var storageCmd = &cobra.Command{
 	Short: "Generate a file storage",
 	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
+		if generateValue != "" {
+			return cli_storage.RunGenerateStorageConfigWithValue(generateValue)
+		}
 		return cli_storage.RunGenerateStorageConfig()
 	},
 }
